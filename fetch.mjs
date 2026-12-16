@@ -12,6 +12,7 @@
  */
 
 import https from 'node:https';
+import net from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -21,7 +22,9 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG_PATH = path.join(ROOT, 'players.json');
 const OUT_FILE = path.join(ROOT, 'data.js');
 const GIST_CONFIG = path.join(ROOT, 'gist.json');
+const DEPLOY_STATE = path.join(ROOT, 'deployed.json');
 const GIST_FILE = 'data.js';
+const DELTA_URL_MARKER = 'window.LOL_DATA_DELTA_URL';
 
 const QUEUE_FLEX = 440;
 const PAGE_SIZE = 20;
@@ -84,7 +87,23 @@ function request(urlStr, { method = 'GET', headers = {}, timeout = 30000 } = {})
 
 /* ---------------- 客户端凭证 ---------------- */
 
-function discoverCredentials() {
+// 探测 127.0.0.1 上某个端口是否正在监听（避免误用已关闭客户端的旧日志端口）
+function probePort(port) {
+  return new Promise((resolve) => {
+    const s = net.connect({ host: '127.0.0.1', port: Number(port) }, () => {
+      s.end();
+      resolve(true);
+    });
+    s.on('error', () => resolve(false));
+    s.setTimeout(800, () => {
+      s.destroy();
+      resolve(false);
+    });
+  });
+}
+
+async function discoverCredentials() {
+  const candidates = [];
   // 1) lockfile（部分国服客户端会留空文件，需判空）
   for (const dir of GAME_DIRS) {
     for (const name of ['lockfile', path.join('LeagueClient', 'lockfile')]) {
@@ -93,14 +112,14 @@ function discoverCredentials() {
         const raw = fs.readFileSync(p, 'utf8').trim();
         const parts = raw.split(':');
         if (parts.length >= 4 && parts[2] && parts[3]) {
-          return { port: parts[2], password: parts[3], from: p };
+          candidates.push({ port: parts[2], password: parts[3], from: p });
         }
       } catch {
         /* 继续 */
       }
     }
   }
-  // 2) 从 LeagueClientUx.log 的命令行参数里取
+  // 2) 从 LeagueClientUx.log 的命令行参数里取（按日志新旧排序，只看最近 5 份）
   for (const dir of GAME_DIRS) {
     const logDir = path.join(dir, 'LeagueClient');
     if (!fs.existsSync(logDir)) continue;
@@ -114,12 +133,18 @@ function discoverCredentials() {
       const head = fs.readFileSync(p, 'utf8').split(/\r?\n/).slice(0, 40).join('\n');
       const port = (head.match(/--app-port=(\d+)/) || [])[1];
       const password = (head.match(/--remoting-auth-token=([^\s"]+)/) || [])[1];
-      if (port && password) return { port, password, from: p };
+      if (port && password) candidates.push({ port, password, from: p });
     }
   }
+  // 只采纳确实在监听的端口，客户端没运行时旧日志里的端口会被跳过
+  for (const c of candidates) {
+    if (await probePort(c.port)) return c;
+  }
   throw new Error(
-    '未找到客户端连接信息，请确认英雄联盟客户端已启动并登录。\n已尝试目录：\n' +
-      GAME_DIRS.map((d) => '  ' + d).join('\n')
+    '未检测到正在运行的英雄联盟客户端（候选端口均未在监听），请先启动并登录客户端。\n' +
+      (candidates.length
+        ? '已尝试：\n' + candidates.map((c) => `  ${c.from}  端口 ${c.port}`).join('\n')
+        : '已尝试目录：\n' + GAME_DIRS.map((d) => '  ' + d).join('\n'))
   );
 }
 
@@ -203,6 +228,59 @@ function computeScore(st, ctx) {
   score += clamp((st.visionScore / ctx.minutes - 1) * 1.5, -1, 2);
   score += clamp((st.goldEarned / ctx.minutes / 400 - 1) * 1.5, -1, 1.5);
   return Math.round(clamp(score, 0, 10) * 10) / 10;
+}
+
+/**
+ * 按对局明细汇总每名玩家的场次、胜场、评分总和与最近战绩
+ * matches 需按时间倒序传入，保证 recent 是最新的 10 场
+ * 全量统计与增量统计共用此函数，避免评分口径分叉
+ */
+function aggregatePlayers(matches, players) {
+  const perPlayer = new Map(players.map((p) => [p.name, { games: 0, wins: 0, recent: [], scoreSum: 0 }]));
+
+  for (const m of matches) {
+    const teamMates = (m.participants || []).filter((p) => p.team === m.teamId);
+    const ctx = {
+      teamKills: teamMates.reduce((s, p) => s + p.kills, 0),
+      teamDamage: teamMates.reduce((s, p) => s + p.dmg, 0),
+      minutes: Math.max(1, Number(m.duration || 0) / 60),
+    };
+    for (const p of teamMates) {
+      if (!p.tracked) continue;
+      const row = perPlayer.get(p.name);
+      if (!row) continue;
+      row.games++;
+      if (m.win) row.wins++;
+      row.recent.push(Boolean(m.win));
+      row.scoreSum += computeScore(
+        {
+          kills: p.kills,
+          assists: p.assists,
+          deaths: p.deaths,
+          totalDamageDealtToChampions: p.dmg,
+          visionScore: p.vision,
+          goldEarned: p.gold,
+        },
+        ctx
+      );
+    }
+  }
+
+  return players
+    .map((p) => {
+      const row = perPlayer.get(p.name);
+      return {
+        name: p.name,
+        games: row.games,
+        wins: row.wins,
+        losses: row.games - row.wins,
+        winRate: row.games ? row.wins / row.games : 0,
+        scoreSum: Math.round(row.scoreSum * 10) / 10,
+        avgScore: row.games ? Math.round((row.scoreSum / row.games) * 10) / 10 : 0,
+        recent: row.recent.slice(0, 10),
+      };
+    })
+    .sort((a, b) => b.winRate - a.winRate || b.games - a.games);
 }
 
 /**
@@ -353,7 +431,7 @@ async function main() {
     ? new Date(`${config.seasonStart}T00:00:00+08:00`).getTime()
     : 0;
 
-  const cred = discoverCredentials();
+  const cred = await discoverCredentials();
   console.log(`客户端连接信息来自: ${cred.from}  端口: ${cred.port}`);
   const auth = 'Basic ' + Buffer.from(`riot:${cred.password}`).toString('base64');
   const lcu = (p) => request(`https://127.0.0.1:${cred.port}${p}`, { headers: { Authorization: auth, Accept: 'application/json' } });
@@ -568,7 +646,6 @@ async function main() {
   console.log(`  已获取段位 ${rankedCount}/${allPuuids.size} 人（其余为灵活组排未定级）`);
 
   // 合并缓存统计（包含已不在客户端最近列表里的历史对局）
-  const perPlayer = new Map(players.map((p) => [p.name, { games: 0, wins: 0, recent: [], scores: [] }]));
   const matches = [];
   let skippedRemake = 0;
   let skippedNotFive = 0;
@@ -601,12 +678,6 @@ async function main() {
     }
 
     const win = Boolean(g.teamWin && g.teamWin[teamId]);
-    const teammates = (g.participants || []).filter((p) => p.team === teamId);
-    const ctx = {
-      teamKills: teammates.reduce((s, p) => s + p.kills, 0),
-      teamDamage: teammates.reduce((s, p) => s + p.dmg, 0),
-      minutes: Math.max(1, Number(g.duration || 0) / 60),
-    };
 
     matches.push({
       gameId: g.gameId,
@@ -633,27 +704,6 @@ async function main() {
       })),
       timeline: g.timeline || null,
     });
-
-    for (const p of trackedByTeam.get(teamId)) {
-      const row = perPlayer.get(p.name);
-      if (!row) continue;
-      row.games++;
-      if (win) row.wins++;
-      row.recent.unshift(win);
-      row.scores.push(
-        computeScore(
-          {
-            kills: p.kills,
-            assists: p.assists,
-            deaths: p.deaths,
-            totalDamageDealtToChampions: p.dmg,
-            visionScore: p.vision,
-            goldEarned: p.gold,
-          },
-          ctx
-        )
-      );
-    }
   }
 
   matches.sort((a, b) => b.creation - a.creation);
@@ -661,23 +711,7 @@ async function main() {
   const tlFail = matches.length - tlOk;
   console.log(`合并后 ${matches.length} 场有效对局，时间线就绪 ${tlOk} 场，缺失 ${tlFail} 场`);
 
-  const rows = players
-    .map((p) => {
-      const row = perPlayer.get(p.name);
-      const avgScore = row.scores.length
-        ? row.scores.reduce((s, v) => s + v, 0) / row.scores.length
-        : 0;
-      return {
-        name: p.name,
-        games: row.games,
-        wins: row.wins,
-        losses: row.games - row.wins,
-        winRate: row.games ? row.wins / row.games : 0,
-        avgScore: Math.round(avgScore * 10) / 10,
-        recent: row.recent.slice(0, 10),
-      };
-    })
-    .sort((a, b) => b.winRate - a.winRate || b.games - a.games);
+  const rows = aggregatePlayers(matches, players);
 
   const totalGames = matches.length;
   const totalWins = matches.filter((m) => m.win).length;
@@ -710,12 +744,14 @@ async function main() {
   if (prev.reviews) payload.reviews = prev.reviews;
   if (prev.reviewMinGames != null) payload.reviewMinGames = prev.reviewMinGames;
 
-  const localContent = 'window.LOL_DATA = ' + JSON.stringify(payload) + ';\n';
-  const remoteUrl = (await publishToGist(localContent)) || readGistRawUrl();
-  fs.writeFileSync(
-    OUT_FILE,
-    localContent + (remoteUrl ? 'window.LOL_DATA_REMOTE = ' + JSON.stringify(remoteUrl) + ';\n' : ''),
-    'utf8'
+  const deploy = readDeployState();
+  const delta = buildDelta(payload, deploy);
+  const remoteUrl = await publishDelta(delta);
+  writeLocalData(payload, remoteUrl);
+  console.log(
+    `[增量] 基线 ${deploy.games || 0} 场${deploy.generatedAt ? '（已部署）' : '（未部署，全量发布）'}，本次增量 ${
+      delta.matches.length
+    } 场`
   );
 
   console.log('\n===== 统计结果（灵活组排 · 名单内 5 人同队）=====');
@@ -741,7 +777,7 @@ async function main() {
 function readExistingReviews() {
   try {
     const w = {};
-    new Function('window', fs.readFileSync(OUT_FILE, 'utf8').split('window.LOL_DATA_REMOTE')[0])(w);
+    new Function('window', fs.readFileSync(OUT_FILE, 'utf8').split(DELTA_URL_MARKER)[0])(w);
     const data = w.LOL_DATA || {};
     return { reviews: data.reviews, reviewMinGames: data.reviewMinGames };
   } catch {
@@ -763,19 +799,128 @@ function readGistRawUrl() {
   return readGistConfig().rawUrl || '';
 }
 
-/** 优先用环境变量，其次复用 gh CLI 已登录的 token */
+/* ---------------- 部署基线与增量数据 ---------------- */
+
+function readDeployState() {
+  try {
+    return JSON.parse(fs.readFileSync(DEPLOY_STATE, 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+function writeDeployState(state) {
+  fs.writeFileSync(DEPLOY_STATE, JSON.stringify(state), 'utf8');
+}
+
+/**
+ * 生成"部署基线之后新增"的增量数据
+ * matches 只含基线里没有的对局；playersDelta / summaryDelta 是这些对局的预聚合统计，
+ * 前端直接用加法合并，不需要重新计算评分
+ */
+function buildDelta(payload, deploy) {
+  const baseIds = new Set((deploy.gameIds || []).map(Number));
+  const all = payload.matches || [];
+  // 没有基线记录时退化为全量（此时 base 为空，前端会忽略这份增量，只显示线上快照）
+  const deltaMatches = deploy.generatedAt ? all.filter((m) => !baseIds.has(m.gameId)) : all;
+  const deltaRows = aggregatePlayers(
+    deltaMatches,
+    (payload.players || []).map((p) => ({ name: p.name }))
+  );
+
+  return {
+    generatedAt: new Date().toISOString(),
+    base: deploy.generatedAt
+      ? {
+          generatedAt: deploy.generatedAt,
+          games: deploy.games || 0,
+          firstGame: deploy.firstGame || 0,
+          lastGame: deploy.lastGame || 0,
+        }
+      : null,
+    summaryDelta: {
+      games: deltaMatches.length,
+      wins: deltaMatches.filter((m) => m.win).length,
+      firstGame: deltaMatches.length ? deltaMatches[deltaMatches.length - 1].creation : 0,
+      lastGame: deltaMatches.length ? deltaMatches[0].creation : 0,
+    },
+    playersDelta: deltaRows.map(({ name, games, wins, scoreSum, recent }) => ({ name, games, wins, scoreSum, recent })),
+    matches: deltaMatches,
+    reviews: payload.reviews,
+    reviewMinGames: payload.reviewMinGames,
+  };
+}
+
+/** 发布增量到 Gist，返回稳定的 raw 地址 */
+async function publishDelta(delta) {
+  const content = 'window.LOL_DELTA = ' + JSON.stringify(delta) + ';\n';
+  return (await publishToGist(content)) || readGistRawUrl();
+}
+
+function writeLocalData(payload, remoteUrl) {
+  const content = 'window.LOL_DATA = ' + JSON.stringify(payload) + ';\n';
+  fs.writeFileSync(
+    OUT_FILE,
+    content + (remoteUrl ? DELTA_URL_MARKER + ' = ' + JSON.stringify(remoteUrl) + ';\n' : ''),
+    'utf8'
+  );
+}
+
+function readLocalPayload() {
+  const w = {};
+  new Function('window', fs.readFileSync(OUT_FILE, 'utf8').split(DELTA_URL_MARKER)[0])(w);
+  return w.LOL_DATA;
+}
+
+/** 部署成功后执行：把当前 data.js 记为线上基线，并把增量清空后重新发布 */
+async function markDeployed() {
+  const payload = readLocalPayload();
+  if (!payload) throw new Error('data.js 里没有找到 LOL_DATA');
+  const state = {
+    generatedAt: payload.generatedAt,
+    games: payload.summary?.games || 0,
+    firstGame: payload.summary?.firstGame || 0,
+    lastGame: payload.summary?.lastGame || 0,
+    gameIds: (payload.matches || []).map((m) => m.gameId),
+    deployedAt: new Date().toISOString(),
+  };
+  writeDeployState(state);
+  const delta = buildDelta(payload, state);
+  const url = await publishDelta(delta);
+  writeLocalData(payload, url);
+  console.log(`[基线] 当前 ${state.games} 场已标记为线上快照，增量已清空（${delta.matches.length} 场待推送）`);
+}
+
+/** 不拉取对局，只按当前 data.js 重发增量（例如锐评更新后） */
+async function publishOnly() {
+  const payload = readLocalPayload();
+  if (!payload) throw new Error('data.js 里没有找到 LOL_DATA');
+  const delta = buildDelta(payload, readDeployState());
+  const url = await publishDelta(delta);
+  writeLocalData(payload, url);
+  console.log(`[远程] 增量已重新发布（${delta.matches.length} 场${url ? ' -> ' + url : '，未取得地址'}）`);
+}
+
+/** 优先用显式环境变量，其次 gh CLI 已登录的用户 token，最后才用 GH_TOKEN
+ *  （部分环境注入的 GH_TOKEN 是 GitHub App 集成 token，没有 gist 写权限）
+ */
 function resolveGithubToken() {
   if (process.env.GITHUB_TOKEN) return process.env.GITHUB_TOKEN.trim();
-  if (process.env.GH_TOKEN) return process.env.GH_TOKEN.trim();
   try {
-    return execFileSync('gh', ['auth', 'token'], {
+    const env = { ...process.env };
+    delete env.GH_TOKEN;
+    delete env.GITHUB_TOKEN;
+    const cliToken = execFileSync('gh', ['auth', 'token'], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
       windowsHide: true,
+      env,
     }).trim();
+    if (cliToken) return cliToken;
   } catch {
-    return '';
+    /* 继续走 GH_TOKEN */
   }
+  return (process.env.GH_TOKEN || '').trim();
 }
 
 /**
@@ -834,17 +979,24 @@ async function publishToGist(content) {
   return rawUrl;
 }
 
-/* 只把现有 data.js 重新发布到 Gist（不拉取对局数据） */
-if (process.argv.includes('--publish-only')) {
-  const existing = fs.readFileSync(OUT_FILE, 'utf8');
-  const base = existing.split('window.LOL_DATA_REMOTE')[0];
-  const url = (await publishToGist(base)) || readGistRawUrl();
-  fs.writeFileSync(OUT_FILE, base + (url ? 'window.LOL_DATA_REMOTE = ' + JSON.stringify(url) + ';\n' : ''), 'utf8');
-  console.log(url ? `[远程] 已重新发布现有 data.js -> ${url}` : '[远程] 未发布，data.js 保持无远程地址');
-  process.exit(0);
+/* 命令行入口：默认拉取对局；--mark-deployed 标记部署基线；--publish-only 只重发增量 */
+if (process.argv.includes('--mark-deployed')) {
+  markDeployed()
+    .then(() => process.exit(0))
+    .catch((err) => {
+      console.error('[失败] ' + (err?.message || err));
+      process.exit(1);
+    });
+} else if (process.argv.includes('--publish-only')) {
+  publishOnly()
+    .then(() => process.exit(0))
+    .catch((err) => {
+      console.error('[失败] ' + (err?.message || err));
+      process.exit(1);
+    });
+} else {
+  main().catch((err) => {
+    console.error('\n[失败] ' + (err?.message || err));
+    process.exit(1);
+  });
 }
-
-main().catch((err) => {
-  console.error('\n[失败] ' + (err?.message || err));
-  process.exit(1);
-});

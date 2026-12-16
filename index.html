@@ -470,6 +470,7 @@ function boot() {
     ['时间范围', `${fmtDate(s.firstGame)} ~ ${fmtDate(s.lastGame)}`],
     ['数据来源', data.source || '—'],
     ['候选对局', `${data.scanned} 场`],
+    ['部署后增量', `${data.deltaGames || 0} 场`],
     ['生成时间', fmtDateTime(new Date(data.generatedAt).getTime())],
   ]
     .map(([k, v]) => `<span class="chip">${k} · <b>${v}</b></span>`)
@@ -895,10 +896,10 @@ function boot() {
     data.seasonStart || '未设置'
   }。<br>候选 ${data.scanned} 场，重开剔除 ${data.skippedRemake || 0} 场，不足 5 人剔除 ${
     data.skippedNotFive || 0
-  } 场，详情获取失败 ${data.detailFailed || 0} 场。<br>平均评分 = 每局自算评分的均值（基准 5 分，按 KDA、伤害占比、参团率、视野、经济分速加减，满分 10）。<br>复盘数据来自客户端 timeline 接口：经济为团队/个人累计总金币，补刀含野怪；事件仅保留击杀、野怪、推塔三类；阵容段位取自客户端当前灵活组排段位（非对局当时快照）。<br>注意：客户端接口每个账号只返回最近约 20 场，覆盖范围以上方时间范围为准。`;
+  } 场，详情获取失败 ${data.detailFailed || 0} 场。<br>平均评分 = 每局自算评分的均值（基准 5 分，按 KDA、伤害占比、参团率、视野、经济分速加减，满分 10）。<br>复盘数据来自客户端 timeline 接口：经济为团队/个人累计总金币，补刀含野怪；事件仅保留击杀、野怪、推塔三类；阵容段位取自客户端当前灵活组排段位（非对局当时快照）。<br>页面数据 = 部署时的全量快照 + Gist 上部署后新增的增量（要求增量基线与快照版本一致，否则只显示快照）。<br>注意：客户端接口每个账号只返回最近约 20 场，覆盖范围以上方时间范围为准。`;
 }
 
-/* ---------- 数据热更新：读取 Gist 上的最新 data.js，有更新就重渲染 ---------- */
+/* ---------- 增量数据：读取 Gist 上部署后新增的对局，校验基线后合并渲染 ---------- */
 function toast(msg) {
   const el = document.createElement('div');
   el.textContent = msg;
@@ -916,10 +917,81 @@ function toast(msg) {
   }, 2600);
 }
 
-function hotReload() {
-  const url = window.LOL_DATA_REMOTE;
+/** 把 Gist 增量合并到部署快照上；基线版本不一致时返回 null（只用快照渲染） */
+function mergeDelta(base, delta) {
+  if (!base || !delta || !delta.base || !delta.summaryDelta) return null;
+  if (!base.generatedAt || delta.base.generatedAt !== base.generatedAt) return null;
+
+  const byId = new Map();
+  (base.matches || []).forEach((m) => byId.set(m.gameId, m));
+  (delta.matches || []).forEach((m) => byId.set(m.gameId, m));
+  const matches = [...byId.values()].sort((a, b) => b.creation - a.creation);
+
+  const bs = base.summary || {};
+  const ds = delta.summaryDelta || {};
+  const games = (bs.games || 0) + (ds.games || 0);
+  const wins = (bs.wins || 0) + (ds.wins || 0);
+  const firsts = [bs.firstGame, ds.firstGame].filter(Boolean);
+  const lasts = [bs.lastGame, ds.lastGame].filter(Boolean);
+  const summary = {
+    games,
+    wins,
+    losses: games - wins,
+    winRate: games ? wins / games : 0,
+    firstGame: firsts.length ? Math.min(...firsts) : 0,
+    lastGame: lasts.length ? Math.max(...lasts) : 0,
+  };
+
+  const deltaByName = new Map((delta.playersDelta || []).map((p) => [p.name, p]));
+  const players = (base.players || []).map((p) => {
+    const baseSum = p.scoreSum != null ? p.scoreSum : (p.avgScore || 0) * (p.games || 0);
+    const d = deltaByName.get(p.name);
+    if (!d) return { ...p, scoreSum: baseSum };
+    const g = (p.games || 0) + (d.games || 0);
+    const w = (p.wins || 0) + (d.wins || 0);
+    const scoreSum = baseSum + (d.scoreSum || 0);
+    return {
+      ...p,
+      games: g,
+      wins: w,
+      losses: g - w,
+      winRate: g ? w / g : 0,
+      scoreSum,
+      avgScore: g ? scoreSum / g : 0,
+      recent: [...(d.recent || []), ...(p.recent || [])].slice(0, 10),
+    };
+  });
+  const known = new Set(players.map((p) => p.name));
+  for (const d of delta.playersDelta || []) {
+    if (known.has(d.name)) continue;
+    players.push({
+      name: d.name,
+      games: d.games || 0,
+      wins: d.wins || 0,
+      losses: (d.games || 0) - (d.wins || 0),
+      winRate: d.games ? d.wins / d.games : 0,
+      scoreSum: d.scoreSum || 0,
+      avgScore: d.games ? (d.scoreSum || 0) / d.games : 0,
+      recent: d.recent || [],
+    });
+  }
+  players.sort((a, b) => b.winRate - a.winRate || b.games - a.games);
+
+  return {
+    ...base,
+    generatedAt: delta.generatedAt || base.generatedAt,
+    summary,
+    players,
+    matches,
+    reviews: delta.reviews && Object.keys(delta.reviews).length ? delta.reviews : base.reviews,
+    reviewMinGames: delta.reviewMinGames || base.reviewMinGames,
+    deltaGames: (delta.matches || []).length,
+  };
+}
+
+function loadDelta() {
+  const url = window.LOL_DATA_DELTA_URL;
   if (!url || typeof fetch !== 'function') return;
-  const current = (window.LOL_DATA && window.LOL_DATA.generatedAt) || '';
   const bust = (url.includes('?') ? '&' : '?') + 't=' + Date.now();
 
   fetch(url + bust, { cache: 'no-store' })
@@ -929,12 +1001,22 @@ function hotReload() {
       const start = text.indexOf('{');
       const end = text.lastIndexOf('}');
       if (start < 0 || end <= start) return;
-      const fresh = JSON.parse(text.slice(start, end + 1));
-      if (!fresh || !fresh.players || !fresh.generatedAt) return;
-      if (current && fresh.generatedAt <= current) return;
-      window.LOL_DATA = fresh;
+      let delta;
+      try {
+        delta = JSON.parse(text.slice(start, end + 1));
+      } catch {
+        return;
+      }
+      if (!delta || !delta.base) return;
+      const merged = mergeDelta(window.LOL_DATA, delta);
+      if (!merged) {
+        toast('增量与页面快照版本不一致，已忽略（刷新页面可加载最新快照）');
+        return;
+      }
+      const added = merged.deltaGames || 0;
+      window.LOL_DATA = merged;
       boot();
-      toast('已自动加载最新数据 · ' + fresh.players.length + ' 人 / ' + (fresh.summary || {}).games + ' 场');
+      if (added) toast('已合并部署后新增 ' + added + ' 场 · 共 ' + merged.summary.games + ' 场');
     })
     .catch(() => {
       /* 远程不可达时保留页面内快照，不做任何处理 */
@@ -942,7 +1024,7 @@ function hotReload() {
 }
 
 boot();
-hotReload();
+loadDelta();
 </script>
 </body>
 </html>

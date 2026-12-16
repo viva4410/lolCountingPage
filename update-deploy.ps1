@@ -75,7 +75,10 @@ if ($fetch.Error -and $fetch.Error.Trim()) {
 if ($fetch.Code -ne 0) {
   Write-Host ""
   Write-Host "[失败] 拉取失败，请确认游戏客户端已启动并登录。" -ForegroundColor Red
-  exit 1
+  Write-Host "是否跳过拉取，直接用现有的 data.js 部署？(输入 Y 继续，其它键退出)" -ForegroundColor Yellow
+  $ans = (Read-Host).Trim().ToUpper()
+  if ($ans -ne 'Y') { exit 1 }
+  Write-Host "将使用现有 data.js 部署（不含本次新对局），稍后可在客户端启动后重新拉取。" -ForegroundColor Yellow
 }
 
 # 4. 准备临时发布目录
@@ -94,6 +97,10 @@ try {
     Write-Host "[失败] 站点校验失败。" -ForegroundColor Red
     if ($site.Output) { Write-Host $site.Output }
     if ($site.Error) { Write-Host $site.Error }
+    if (($site.Output + $site.Error) -match 'MISSING_RUNTIME_CONTEXT|TRAE_PROJECT_ID') {
+      Write-Host ""
+      Write-Host "提示：部署 CLI 需要 Trae 的运行时环境，双击脚本时拿不到该上下文。请在 Trae 内让我部署，或直接在 Trae 的终端里运行本脚本。" -ForegroundColor Yellow
+    }
     exit 1
   }
 
@@ -142,6 +149,15 @@ try {
     Write-Host "部署成功" -ForegroundColor Green
     Write-Host "线上地址: $SiteUrl"
     Write-Host "已同步本次拉取的全部对局数据。"
+
+    # 4.1 把刚部署的这份 data.js 记为线上基线，并清空 Gist 增量
+    Write-Step "标记部署基线"
+    $mark = Invoke-Process -FilePath 'node' -Arguments @('fetch.mjs', '--mark-deployed')
+    if ($mark.Output -and $mark.Output.Trim()) { Write-Host $mark.Output.Trim() }
+    if ($mark.Code -ne 0) {
+      if ($mark.Error -and $mark.Error.Trim()) { Write-Host $mark.Error.Trim() -ForegroundColor Yellow }
+      Write-Host "[警告] 基线标记或增量清空失败：线上只显示快照数据，下次拉取并刷新页面即可恢复。" -ForegroundColor Yellow
+    }
   } else {
     Write-Host ""
     Write-Host "[失败] 部署未成功，最后输出：" -ForegroundColor Red
