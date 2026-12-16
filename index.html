@@ -400,6 +400,33 @@
     line-height: 1.7;
   }
 
+  /* ---------- 可折叠区块 ---------- */
+  h2.sec-head { display: flex; align-items: center; }
+  .review-head h2.sec-head { flex: 1; min-width: 0; }
+  .sec-toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 10px 16px;
+    border: 1px solid rgba(200, 170, 110, 0.5);
+    border-radius: 10px;
+    background: linear-gradient(160deg, rgba(200, 170, 110, 0.16), rgba(200, 170, 110, 0.05));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    cursor: pointer;
+    color: var(--gold-soft);
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+  }
+  .sec-toggle:hover { border-color: var(--gold); background: rgba(200, 170, 110, 0.22); }
+  .sec-toggle:active { transform: translateY(1px); }
+  .sec-toggle .chev { margin-left: auto; font-size: 10px; color: var(--gold); transition: transform 0.18s ease; }
+  section.is-folded .sec-toggle .chev { transform: rotate(-90deg); }
+  section.is-folded > .sec-body { display: none; }
+  section.is-folded h2.sec-head { margin-bottom: 0; }
+  .sec-toggle:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
   @media (max-width: 760px) {
     body { padding: 22px 14px 48px; }
     h1 { font-size: 26px; }
@@ -430,6 +457,22 @@
 
 <script src="data.js"></script>
 <script>
+/* ---------- 折叠状态：模块级，boot() 重渲染后保持；不做持久化 ---------- */
+const folded = { players: false, critique: false, review: false, matches: false };
+
+/* 事件委托挂在常驻的 #app 上，只绑定一次 */
+function bindFold() {
+  const app = document.getElementById('app');
+  app.addEventListener('click', (e) => {
+    const btn = e.target.closest('.sec-toggle');
+    if (!btn) return;
+    const key = btn.dataset.fold;
+    folded[key] = !folded[key];
+    btn.closest('section').classList.toggle('is-folded', folded[key]);
+    btn.setAttribute('aria-expanded', String(!folded[key]));
+  });
+}
+
 function boot() {
   const data = window.LOL_DATA;
   const app = document.getElementById('app');
@@ -514,17 +557,19 @@ function boot() {
     .join('');
 
   const table = `
-    <section>
-      <h2>玩家胜率</h2>
-      <div class="panel">
-        <table>
-          <thead>
-            <tr>
-              <th>#</th><th>玩家</th><th>场次</th><th>胜</th><th class="hide-sm">负</th><th>胜率</th><th>平均评分</th><th class="hide-sm">最近 10 场</th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>
+    <section class="${folded.players ? 'is-folded' : ''}">
+      <h2 class="sec-head"><button type="button" class="sec-toggle" data-fold="players" aria-expanded="${!folded.players}">玩家胜率<span class="chev">▾</span></button></h2>
+      <div class="sec-body">
+        <div class="panel">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th><th>玩家</th><th>场次</th><th>胜</th><th class="hide-sm">负</th><th>胜率</th><th>平均评分</th><th class="hide-sm">最近 10 场</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
       </div>
     </section>`;
 
@@ -570,10 +615,12 @@ function boot() {
       : '';
 
     if (critCards) {
-      critiqueSection = `<section>
-        <h2>锐评</h2>
-        <div class="crit-grid">${critCards}</div>
-        ${skippedNote}
+      critiqueSection = `<section class="${folded.critique ? 'is-folded' : ''}">
+        <h2 class="sec-head"><button type="button" class="sec-toggle" data-fold="critique" aria-expanded="${!folded.critique}">锐评<span class="chev">▾</span></button></h2>
+        <div class="sec-body">
+          <div class="crit-grid">${critCards}</div>
+          ${skippedNote}
+        </div>
       </section>`;
     }
   }
@@ -590,10 +637,12 @@ function boot() {
     .join('');
 
   const matchSection = data.matches && data.matches.length
-    ? `<section>
-        <h2>对局明细</h2>
-        <div class="panel match-list">${matches}</div>
-        <div class="scroll-hint">共 ${data.matches.length} 场，按时间倒序。</div>
+    ? `<section class="${folded.matches ? 'is-folded' : ''}">
+        <h2 class="sec-head"><button type="button" class="sec-toggle" data-fold="matches" aria-expanded="${!folded.matches}">对局明细<span class="chev">▾</span></button></h2>
+        <div class="sec-body">
+          <div class="panel match-list">${matches}</div>
+          <div class="scroll-hint">共 ${data.matches.length} 场，按时间倒序。</div>
+        </div>
       </section>`
     : '';
 
@@ -869,9 +918,9 @@ function boot() {
   }
 
   const reviewSection = reviewMatches.length
-    ? `<section>
+    ? `<section class="${folded.review ? 'is-folded' : ''}">
         <div class="review-head">
-          <h2>对局复盘</h2>
+          <h2 class="sec-head"><button type="button" class="sec-toggle" data-fold="review" aria-expanded="${!folded.review}">对局复盘<span class="chev">▾</span></button></h2>
           <select id="matchSelect">${reviewMatches
             .map(
               (m, i) =>
@@ -879,8 +928,10 @@ function boot() {
             )
             .join('')}</select>
         </div>
-        <div class="panel" id="reviewBody"></div>
-        <div class="scroll-hint">仅保留每分钟经济、补刀与击杀 / 野怪 / 推塔三类事件；坐标为客户端 timeline 原始数据。</div>
+        <div class="sec-body">
+          <div class="panel" id="reviewBody"></div>
+          <div class="scroll-hint">仅保留每分钟经济、补刀与击杀 / 野怪 / 推塔三类事件；坐标为客户端 timeline 原始数据。</div>
+        </div>
       </section>`
     : '';
 
@@ -1023,6 +1074,7 @@ function loadDelta() {
     });
 }
 
+bindFold();
 boot();
 loadDelta();
 </script>
