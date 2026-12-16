@@ -28,4 +28,6 @@ echo.
 echo Data published to cloud. Refresh the online page to see it:
 echo https://swzwaschampion.traesite.cn
 echo.
+echo (AI review is separate now: run the AI review cmd)
+echo.
 pause

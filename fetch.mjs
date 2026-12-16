@@ -705,6 +705,11 @@ async function main() {
     matches,
   };
 
+  // 锐评已拆分到独立的 AI锐评.cmd（node re-review.mjs），此处沿用上一次生成的锐评结果
+  const prev = readExistingReviews();
+  if (prev.reviews) payload.reviews = prev.reviews;
+  if (prev.reviewMinGames != null) payload.reviewMinGames = prev.reviewMinGames;
+
   const localContent = 'window.LOL_DATA = ' + JSON.stringify(payload) + ';\n';
   const remoteUrl = (await publishToGist(localContent)) || readGistRawUrl();
   fs.writeFileSync(
@@ -728,6 +733,20 @@ async function main() {
     );
   }
   console.log(`\n已写入 ${OUT_FILE}${remoteUrl ? '，并已推送到云端（刷新线上页面即可看到）' : ''}。`);
+}
+
+/* ---------------- 沿用上一次的锐评结果 ---------------- */
+
+/** 读取现有 data.js 中的锐评字段，避免只拉取战绩时把已有锐评清空 */
+function readExistingReviews() {
+  try {
+    const w = {};
+    new Function('window', fs.readFileSync(OUT_FILE, 'utf8').split('window.LOL_DATA_REMOTE')[0])(w);
+    const data = w.LOL_DATA || {};
+    return { reviews: data.reviews, reviewMinGames: data.reviewMinGames };
+  } catch {
+    return {};
+  }
 }
 
 /* ---------------- 远程发布（GitHub Gist 热更新） ---------------- */

@@ -341,6 +341,65 @@
   .sb-who.theirs { color: var(--muted); }
   .sb-empty { padding: 12px 18px 18px; color: var(--muted); font-size: 13px; }
 
+  /* ---------- 锐评 ---------- */
+  .crit-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+  .crit-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 18px 20px;
+  }
+  .crit-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .crit-name { font-weight: 600; font-size: 15px; }
+  .crit-meta { color: var(--muted); font-size: 11px; margin-top: 4px; line-height: 1.6; }
+  .crit-badge {
+    flex: none;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--gold);
+    border: 1px solid rgba(200, 170, 110, 0.35);
+    background: rgba(200, 170, 110, 0.08);
+    border-radius: 999px;
+    padding: 2px 9px;
+    white-space: nowrap;
+  }
+  .crit-pending { color: #e0a33a; margin-left: 6px; }
+  .crit-summary {
+    margin: 0 0 14px;
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--gold-soft);
+  }
+  .crit-block { margin-bottom: 10px; }
+  .crit-block h4 {
+    margin: 0 0 6px;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .crit-block.weakness h4 { color: #ef9a9a; }
+  .crit-block.strength h4 { color: var(--win); }
+  .crit-block ul { margin: 0; padding-left: 18px; }
+  .crit-block li { font-size: 13px; line-height: 1.7; color: var(--text); }
+  .crit-evidence {
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+    color: #5f6f88;
+    font-size: 11px;
+    line-height: 1.7;
+  }
+
   @media (max-width: 760px) {
     body { padding: 22px 14px 48px; }
     h1 { font-size: 26px; }
@@ -351,6 +410,7 @@
     .ev-row { grid-template-columns: 52px 70px 1fr; }
     .match-row { grid-template-columns: 1fr 70px; }
     .match-row .time { display: none; }
+    .crit-grid { grid-template-columns: 1fr; }
   }
 </style>
 </head>
@@ -395,6 +455,8 @@ function boot() {
     return `${m}:${String(s).padStart(2, '0')}`;
   };
   const pct = (v) => (v * 100).toFixed(1) + '%';
+  const escapeHtml = (v) =>
+    String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   if (!data || !data.players) {
     app.innerHTML =
@@ -464,6 +526,56 @@ function boot() {
         </table>
       </div>
     </section>`;
+
+  /* ---------- 锐评：基于历史对局数据，仅在拉取到新对局时由 GLM 生成 ---------- */
+  const reviews = data.reviews || {};
+  const REVIEW_MIN = data.reviewMinGames || 7;
+  const critList = (arr) =>
+    arr && arr.length ? `<ul>${arr.map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul>` : '';
+
+  let critiqueSection = '';
+  if (Object.keys(reviews).length) {
+    const critCards = data.players
+      .filter((p) => reviews[p.name])
+      .map((p) => {
+        const r = reviews[p.name];
+        const pending = r.pendingGames
+          ? `<span class="crit-pending">另有 ${r.pendingGames} 场待分析</span>`
+          : '';
+        return `<article class="crit-card">
+          <div class="crit-head">
+            <div>
+              <div class="crit-name">${escapeHtml(p.name)}</div>
+              <div class="crit-meta">${p.games} 场 · ${p.games ? pct(p.winRate) : '—'} 胜率 · 基于 ${
+                r.basedGames || p.games
+              } 场 · ${r.updatedAt ? fmtDateTime(new Date(r.updatedAt).getTime()) : '—'} ${pending}</div>
+            </div>
+            <span class="crit-badge">${escapeHtml(r.model || 'AI')} 锐评</span>
+          </div>
+          <p class="crit-summary">${escapeHtml(r.summary)}</p>
+          ${r.weaknesses && r.weaknesses.length ? `<div class="crit-block weakness"><h4>待改进</h4>${critList(r.weaknesses)}</div>` : ''}
+          ${r.strengths && r.strengths.length ? `<div class="crit-block strength"><h4>优点</h4>${critList(r.strengths)}</div>` : ''}
+          ${r.advice && r.advice.length ? `<div class="crit-block advice"><h4>建议</h4>${critList(r.advice)}</div>` : ''}
+          ${r.evidence && r.evidence.length ? `<div class="crit-evidence">数据依据：${r.evidence.map(escapeHtml).join('；')}</div>` : ''}
+        </article>`;
+      })
+      .join('');
+
+    const skipped = data.players.filter((p) => !reviews[p.name] && (p.games || 0) < REVIEW_MIN);
+    const skippedNote = skipped.length
+      ? `<div class="scroll-hint">以下玩家场次不足 ${REVIEW_MIN} 场，暂不锐评：${skipped
+          .map((p) => `${escapeHtml(p.name)}（${p.games} 场）`)
+          .join('、')}</div>`
+      : '';
+
+    if (critCards) {
+      critiqueSection = `<section>
+        <h2>锐评</h2>
+        <div class="crit-grid">${critCards}</div>
+        ${skippedNote}
+      </section>`;
+    }
+  }
 
   const matches = (data.matches || [])
     .map(
@@ -771,7 +883,7 @@ function boot() {
       </section>`
     : '';
 
-  app.innerHTML = cards + table + reviewSection + matchSection;
+  app.innerHTML = cards + table + critiqueSection + reviewSection + matchSection;
 
   if (reviewMatches.length) {
     const sel = document.getElementById('matchSelect');

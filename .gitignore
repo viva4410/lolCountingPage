@@ -1,3 +1,5 @@
 .screenshots/
 node_modules/
 *.log
+data/api-logs/
+glm.json
