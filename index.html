@@ -922,6 +922,15 @@ h2 {
 .steal-txt { min-width: 0; }
 .steal-txt .k { font-size: var(--fs-l4c); letter-spacing: .22em; color: var(--g-300); }
 .steal.is-epic .steal-txt .k { color: var(--epic-text); }
+.steal.is-lost {
+  background:
+    linear-gradient(150deg, rgba(232, 64, 87, .12), var(--surface-2) 46%) padding-box,
+    linear-gradient(150deg, rgba(232, 64, 87, .62), rgba(30, 45, 71, .9)) border-box;
+}
+.steal.is-lost .steal-ico { background: linear-gradient(180deg, var(--r-200), var(--r-600)); color: #1A0508; }
+.steal.is-lost .steal-txt .k { color: var(--lose-text); }
+.steal.is-lost .steal-title { color: #FFDDE1; }
+.steal.is-lost .steal-time { color: var(--lose-text); }
 .steal-title { margin-top: 2px; font-family: var(--font-serif); font-size: var(--fs-t3); line-height: 1.25; letter-spacing: .04em; color: var(--g-50); }
 .steal-meta { margin-top: 4px; font-size: var(--fs-l4b); color: var(--fg-2); }
 .steal-time {
@@ -1781,6 +1790,7 @@ h2 {
   var LANE_LABEL = { TOP_LANE: '上路', MID_LANE: '中路', BOT_LANE: '下路' };
   var POS_ORDER = { '上单': 0, '打野': 1, '中单': 2, 'ADC': 3, '辅助': 4 };
   var chartState = null;
+  var chartPinned = false;
 
   function participant(m, pid) {
     var list = m.participants || [];
@@ -1850,10 +1860,23 @@ h2 {
     return { cls: cls, aSame: aSame, aEnemy: aEnemy, s: s };
   }
   function chartCfg() {
-    var narrow = window.matchMedia('(max-width: 767px)').matches;
-    return narrow
-      ? { W: 390, H: 300, L: 34, R: 10, T: 16, B: 180, lanes: [202, 220, 238], labelY: 268, laneX: 4 }
-      : { W: 960, H: 372, L: 58, R: 22, T: 22, B: 232, lanes: [258, 282, 306], labelY: 344, laneX: 8 };
+    /* 按容器宽度自适应 viewBox：1 单位≈1 CSS px，保证刻度实际字号不小于 11px；
+       1440（≥960）仍用 960×372，390（<390 容器）仍用 390×300，两端效果不变 */
+    var vw = window.innerWidth;
+    var host = document.getElementById('reviewBody');
+    var hostW = host ? host.clientWidth : 0;
+    if (!hostW) {
+      var sec = document.getElementById('review');
+      if (sec) hostW = sec.clientWidth;
+    }
+    if (!hostW) hostW = Math.min(1200, vw) - (vw <= 1023 ? 40 : 64);
+    var chartPad = vw <= 767 ? 14 : 26;
+    var avail = Math.max(240, hostW - chartPad);
+    var W = Math.max(390, Math.min(960, Math.round(avail)));
+    if (W >= 620) {
+      return { W: W, H: 372, L: 58, R: 22, T: 22, B: 232, lanes: [258, 282, 306], labelY: 344, laneX: 8 };
+    }
+    return { W: W, H: 300, L: 34, R: 10, T: 16, B: 180, lanes: [202, 220, 238], labelY: 268, laneX: 4 };
   }
   function nearestFrame(series, t) {
     var best = series[0] || null, bd = Infinity;
@@ -1982,8 +2005,21 @@ h2 {
     return '<div class="panel chart-panel">' + head + s.join('') + hint + '</div>';
   }
 
+  function hideChartTip() {
+    chartPinned = false;
+    var tip = document.getElementById('tip');
+    if (tip) tip.classList.remove('on');
+    if (chartState) {
+      var g = document.getElementById('guide-' + chartState.gid);
+      var d = document.getElementById('dot-' + chartState.gid);
+      if (g) g.setAttribute('opacity', '0');
+      if (d) d.setAttribute('opacity', '0');
+    }
+  }
+
   function bindChart() {
     if (!chartState) return;
+    chartPinned = false;
     var st = chartState;
     var chart = document.getElementById('chart');
     if (!chart) return;
@@ -2024,15 +2060,26 @@ h2 {
       tip.style.top = (svgRect.top - boxRect.top + (st.Y(p.d) / st.c.H) * svgRect.height) + 'px';
       tip.classList.add('on');
     }
-    function hide() {
+    function hideLocal() {
       guide.setAttribute('opacity', '0');
       dot.setAttribute('opacity', '0');
       tip.classList.remove('on');
     }
-    hit.addEventListener('pointermove', function (e) { show(e.clientX); });
-    hit.addEventListener('pointerdown', function (e) { show(e.clientX); });
-    hit.addEventListener('pointerleave', hide);
-    hit.addEventListener('pointercancel', hide);
+    hit.addEventListener('pointermove', function (e) {
+      if (e.pointerType === 'mouse') chartPinned = false;
+      show(e.clientX);
+    });
+    hit.addEventListener('pointerdown', function (e) {
+      chartPinned = e.pointerType !== 'mouse';
+      show(e.clientX);
+    });
+    hit.addEventListener('pointerleave', function () {
+      /* 触摸抬起后浏览器会补发 pointerleave，已固定的 tooltip 交给点击外部关闭 */
+      if (!chartPinned) hideLocal();
+    });
+    hit.addEventListener('pointercancel', function () {
+      if (!chartPinned) hideLocal();
+    });
   }
 
   function buildStats(m) {
@@ -2065,15 +2112,21 @@ h2 {
     var iconDiamond = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2.5 20.5 9 12 21.5 3.5 9z"/><path d="M12 7.5 16 9.6 12 16.5 8 9.6z" fill="currentColor" stroke="none" opacity=".55"/></svg>';
 
     if (steals.length) {
-      var who = killer.tracked ? killer.name : (killer.champName || '对手');
-      return '<div class="steal">' +
+      var oursSteal = killer.team === m.teamId;
+      var killerLabel = killer.tracked
+        ? (killer.name || '未知玩家') + (killer.champName ? ' · ' + killer.champName : '')
+        : (killer.champName || '未知英雄');
+      var timeTag = (diff >= 0 ? '领先 ' + (diff / 1000).toFixed(1) + 'k' : '落后 ' + (Math.abs(diff) / 1000).toFixed(1) + 'k') +
+        (oursSteal ? ' 时抢下' : ' 时被抢');
+      return '<div class="steal' + (oursSteal ? '' : ' is-lost') + '">' +
         '<span class="steal-ico" aria-hidden="true">' + iconDiamond + '</span>' +
         '<div class="steal-txt">' +
-          '<p class="k">高光 · 抢龙</p>' +
-          '<p class="steal-title">抢下' + escapeHtml(monsterName(e)) + '</p>' +
-          '<p class="steal-meta">' + escapeHtml(who) + (killer.champName ? ' · ' + escapeHtml(killer.champName) : '') + ' · 敌方 ' + pick.c.aEnemy + ' 人参与争夺</p>' +
+          '<p class="k">' + (oursSteal ? '高光 · 抢龙' : '失误 · 被抢龙') + '</p>' +
+          '<p class="steal-title">' + (oursSteal ? '抢下' : '对方抢下') + escapeHtml(monsterName(e)) + '</p>' +
+          '<p class="steal-meta">' + (oursSteal ? '我方' : '敌方') + ' · ' + escapeHtml(killerLabel) +
+            ' · ' + (oursSteal ? '敌方' : '我方') + ' ' + pick.c.aEnemy + ' 人参与争夺</p>' +
         '</div>' +
-        '<p class="steal-time num">' + fmtClock(e.t) + '<small>' + (diff >= 0 ? '领先 ' + (diff / 1000).toFixed(1) + 'k' : '落后 ' + (Math.abs(diff) / 1000).toFixed(1) + 'k') + ' 时抢下</small></p>' +
+        '<p class="steal-time num">' + fmtClock(e.t) + '<small>' + timeTag + '</small></p>' +
       '</div>';
     }
 
@@ -2545,6 +2598,14 @@ h2 {
     var toTop = document.getElementById('toTop');
     var ids = ['hero', 'players', 'critique', 'review', 'matches'];
     var ticking = false;
+
+    /* 点击曲线以外的任何位置，关闭已固定的 tooltip */
+    function closeTipOnOutside(e) {
+      if (e.target && e.target.closest && e.target.closest('#chart')) return;
+      hideChartTip();
+    }
+    document.addEventListener('pointerdown', closeTipOnOutside, true);
+    document.addEventListener('click', closeTipOnOutside, true);
 
     function sync() {
       var y = window.scrollY + 140;
