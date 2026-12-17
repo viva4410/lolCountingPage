@@ -2602,73 +2602,75 @@ h2 {
   /* ---------- 增量数据：读取 Gist 上部署后新增的对局，校验基线后合并渲染 ---------- */
   /** 把 Gist 增量合并到部署快照上；基线版本不一致时返回 null（只用快照渲染） */
   function mergeDelta(base, delta) {
-    if (!base || !delta || !delta.base || !delta.summaryDelta) return null;
-    if (!base.generatedAt || delta.base.generatedAt !== base.generatedAt) return null;
+  if (!base || !delta || !delta.base || !delta.summaryDelta) return null;
+  if (!base.generatedAt || delta.base.generatedAt !== base.generatedAt) return null;
 
-    var byId = new Map();
-    (base.matches || []).forEach(function (m) { byId.set(m.gameId, m); });
-    (delta.matches || []).forEach(function (m) { byId.set(m.gameId, m); });
-    var matches = Array.from(byId.values()).sort(function (a, b) { return b.creation - a.creation; });
+  const byId = new Map();
+  (base.matches || []).forEach((m) => byId.set(m.gameId, m));
+  (delta.matches || []).forEach((m) => byId.set(m.gameId, m));
+  const matches = [...byId.values()].sort((a, b) => b.creation - a.creation);
 
-    var bs = base.summary || {};
-    var ds = delta.summaryDelta || {};
-    var games = (bs.games || 0) + (ds.games || 0);
-    var wins = (bs.wins || 0) + (ds.wins || 0);
-    var firsts = [bs.firstGame, ds.firstGame].filter(Boolean);
-    var lasts = [bs.lastGame, ds.lastGame].filter(Boolean);
-    var summary = {
-      games: games,
-      wins: wins,
-      losses: games - wins,
-      winRate: games ? wins / games : 0,
-      firstGame: firsts.length ? Math.min.apply(null, firsts) : 0,
-      lastGame: lasts.length ? Math.max.apply(null, lasts) : 0
+  const bs = base.summary || {};
+  const ds = delta.summaryDelta || {};
+  const games = (bs.games || 0) + (ds.games || 0);
+  const wins = (bs.wins || 0) + (ds.wins || 0);
+  const firsts = [bs.firstGame, ds.firstGame].filter(Boolean);
+  const lasts = [bs.lastGame, ds.lastGame].filter(Boolean);
+  const summary = {
+    games,
+    wins,
+    losses: games - wins,
+    winRate: games ? wins / games : 0,
+    firstGame: firsts.length ? Math.min(...firsts) : 0,
+    lastGame: lasts.length ? Math.max(...lasts) : 0,
+  };
+
+  const deltaByName = new Map((delta.playersDelta || []).map((p) => [p.name, p]));
+  const players = (base.players || []).map((p) => {
+    const baseSum = p.scoreSum != null ? p.scoreSum : (p.avgScore || 0) * (p.games || 0);
+    const d = deltaByName.get(p.name);
+    if (!d) return { ...p, scoreSum: baseSum };
+    const g = (p.games || 0) + (d.games || 0);
+    const w = (p.wins || 0) + (d.wins || 0);
+    const scoreSum = baseSum + (d.scoreSum || 0);
+    return {
+      ...p,
+      games: g,
+      wins: w,
+      losses: g - w,
+      winRate: g ? w / g : 0,
+      scoreSum,
+      avgScore: g ? scoreSum / g : 0,
+      recent: [...(d.recent || []), ...(p.recent || [])].slice(0, 10),
     };
-
-    var deltaByName = new Map((delta.playersDelta || []).map(function (p) { return [p.name, p]; }));
-    var players = (base.players || []).map(function (p) {
-      var baseSum = p.scoreSum != null ? p.scoreSum : (p.avgScore || 0) * (p.games || 0);
-      var d = deltaByName.get(p.name);
-      if (!d) return Object.assign({}, p, { scoreSum: baseSum });
-      var g = (p.games || 0) + (d.games || 0);
-      var w = (p.wins || 0) + (d.wins || 0);
-      var scoreSum = baseSum + (d.scoreSum || 0);
-      return Object.assign({}, p, {
-        games: g,
-        wins: w,
-        losses: g - w,
-        winRate: g ? w / g : 0,
-        scoreSum: scoreSum,
-        avgScore: g ? scoreSum / g : 0,
-        recent: (d.recent || []).concat(p.recent || []).slice(0, 10)
-      });
-    });
-    var known = new Set(players.map(function (p) { return p.name; }));
-    (delta.playersDelta || []).forEach(function (d) {
-      if (known.has(d.name)) return;
-      players.push({
-        name: d.name,
-        games: d.games || 0,
-        wins: d.wins || 0,
-        losses: (d.games || 0) - (d.wins || 0),
-        winRate: d.games ? d.wins / d.games : 0,
-        scoreSum: d.scoreSum || 0,
-        avgScore: d.games ? (d.scoreSum || 0) / d.games : 0,
-        recent: d.recent || []
-      });
-    });
-    players.sort(function (a, b) { return b.winRate - a.winRate || b.games - a.games; });
-
-    return Object.assign({}, base, {
-      generatedAt: delta.generatedAt || base.generatedAt,
-      summary: summary,
-      players: players,
-      matches: matches,
-      reviews: delta.reviews && Object.keys(delta.reviews).length ? delta.reviews : base.reviews,
-      reviewMinGames: delta.reviewMinGames || base.reviewMinGames,
-      deltaGames: (delta.matches || []).length
+  });
+  const known = new Set(players.map((p) => p.name));
+  for (const d of delta.playersDelta || []) {
+    if (known.has(d.name)) continue;
+    players.push({
+      name: d.name,
+      games: d.games || 0,
+      wins: d.wins || 0,
+      losses: (d.games || 0) - (d.wins || 0),
+      winRate: d.games ? d.wins / d.games : 0,
+      scoreSum: d.scoreSum || 0,
+      avgScore: d.games ? (d.scoreSum || 0) / d.games : 0,
+      recent: d.recent || [],
     });
   }
+  players.sort((a, b) => b.winRate - a.winRate || b.games - a.games);
+
+  return {
+    ...base,
+    generatedAt: delta.generatedAt || base.generatedAt,
+    summary,
+    players,
+    matches,
+    reviews: delta.reviews && Object.keys(delta.reviews).length ? delta.reviews : base.reviews,
+    reviewMinGames: delta.reviewMinGames || base.reviewMinGames,
+    deltaGames: (delta.matches || []).length,
+  };
+}
 
   function loadDelta() {
     var url = window.LOL_DATA_DELTA_URL;
