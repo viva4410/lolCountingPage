@@ -1,0 +1,2548 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>五人车战报 · 视觉稿（1440 / 390）</title>
+<style>
+/* ==========================================================================
+   0. 说明
+   本文件是「五人车战报」改版的静态视觉稿，不是仓库代码。
+   数据取自 data.js 真实快照（87 场 · 44 胜 43 负 · 最近一局 2026-12-16 22:04）。
+   所有数值、玩家名、英雄名、事件时间均为真实数据，便于前端一比一还原。
+   ========================================================================== */
+
+/* ===== 1. 设计变量 ===== */
+:root {
+  /* --- 1.1 中性色（石墨蓝） --- */
+  --n-50: #F2F6FC;
+  --n-100: #DCE5F2;
+  --n-200: #C2CFE2;
+  --n-300: #9FB0C9;
+  --n-400: #8FA3BF;
+  --n-500: #6E7F99;
+  --n-600: #435671;
+  --n-700: #2B3B53;
+  --n-800: #1E2D47;
+  --n-850: #142338;
+  --n-900: #091428;
+  --n-925: #0A1428;
+  --n-950: #010A13;
+
+  /* --- 1.2 金（荣誉 / 结论 / 抢龙） --- */
+  --g-50: #FDF9EF;
+  --g-100: #F0E6D2;
+  --g-200: #E3D3AE;
+  --g-300: #D2B77F;
+  --g-400: #C8AA6E;
+  --g-500: #B08F52;
+  --g-600: #8E7038;
+  --g-700: #785A28;
+  --g-800: #4A3818;
+  --g-900: #2B2110;
+
+  /* --- 1.3 海克斯青（我方 / 正向） --- */
+  --c-50: #E6FFFB;
+  --c-100: #B8FBF2;
+  --c-200: #7FE8DC;
+  --c-300: #3FDCCB;
+  --c-400: #0AC8B9;
+  --c-500: #08A79B;
+  --c-600: #06837B;
+  --c-700: #045F5A;
+  --c-800: #033E3B;
+  --c-900: #021F1E;
+
+  /* --- 1.4 暗红（对方 / 负向） --- */
+  --r-50: #FFEDEF;
+  --r-100: #FFC9CF;
+  --r-200: #FF9AA5;
+  --r-300: #FF6B7D;
+  --r-400: #E84057;
+  --r-500: #C42B41;
+  --r-600: #9B1F31;
+  --r-700: #711522;
+  --r-800: #470D15;
+  --r-900: #24060A;
+
+  /* --- 1.5 奥术紫（史诗野怪 / 中性史诗） --- */
+  --p-100: #D9CDFF;
+  --p-200: #B7A6FF;
+  --p-300: #9B85FF;
+  --p-400: #7B5CFF;
+  --p-600: #4A2FB0;
+  --p-800: #201352;
+
+  /* --- 1.6 语义别名 --- */
+  --bg: var(--n-950);
+  --surface-1: var(--n-900);   /* 主面板 */
+  --surface-2: #0D1E33;        /* 面板内嵌卡片 */
+  --surface-3: #12253C;        /* hover / 选中 */
+  --line: var(--n-800);
+  --line-soft: #16263C;
+  --line-strong: var(--n-700);
+  --line-gold: rgba(200, 170, 110, .45);
+
+  --fg: var(--g-100);          /* 主文字，14.8:1 */
+  --fg-2: var(--n-300);        /* 次要文字，8.3:1 */
+  --fg-3: var(--n-400);        /* 三级 / 轴字，7.1:1 */
+  --fg-dim: var(--n-500);      /* 仅禁用态 */
+
+  --gold: var(--g-400);
+  --gold-hi: var(--g-100);
+  --win: var(--c-400);
+  --win-text: var(--c-200);
+  --lose: var(--r-400);
+  --lose-text: var(--r-300);   /* 小字负向必须用 300，4.1:1 → 5.9:1 */
+  --epic: var(--p-400);
+  --epic-text: var(--p-200);
+  --warn: #E0A33A;
+  --warn-text: #F2CE8A;
+
+  /* --- 1.7 字体 --- */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-serif: "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif CJK SC", "SimSun", serif;
+  --font-num: "SF Pro Display", "Segoe UI", "Helvetica Neue", Arial, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+
+  /* --- 1.8 字号阶梯 --- */
+  --fs-l1: 80px;   /* Hero 巨型数字 */
+  --fs-t1: 40px;   /* 页面主标题 */
+  --fs-t2: 32px;   /* 模块标题 / KPI 主数字 */
+  --fs-t3: 28px;   /* 卡片大数字 */
+  --fs-l3a: 20px;  /* 卡片名 / 强正文 */
+  --fs-l3b: 18px;  /* 锐评摘要 / 比分 */
+  --fs-l3c: 15px;  /* 表格主数据 */
+  --fs-l4a: 13px;  /* 正文 / 事件描述 */
+  --fs-l4b: 12px;  /* 标签 */
+  --fs-l4c: 11px;  /* 微标签 / 轴字 */
+
+  /* --- 1.9 间距 --- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 64px;
+  --sp-9: 96px;
+
+  /* --- 1.10 圆角 / 切角 --- */
+  --r-1: 2px;
+  --r-2: 6px;
+  --r-3: 12px;
+  --r-pill: 999px;
+  --cut-3: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  --cut-2: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+
+  /* --- 1.11 阴影 --- */
+  --sh-1: inset 0 1px 0 rgba(240, 230, 210, .05), 0 2px 8px rgba(0, 0, 0, .35);
+  --sh-2: inset 0 1px 0 rgba(240, 230, 210, .06), 0 12px 32px rgba(0, 0, 0, .50);
+  --sh-3: 0 24px 64px rgba(0, 0, 0, .62);
+
+  /* --- 1.12 动效 --- */
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+  --ease: cubic-bezier(.2, 0, .2, 1);
+  --dur-pulse: 2400ms;
+
+  /* --- 1.13 布局 --- */
+  --w-content: 1200px;
+  --h-nav: 56px;
+  --focus: 2px solid var(--c-200);
+}
+
+/* ===== 2. 基础样式 ===== */
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+html, body { margin: 0; padding: 0; }
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 700px at 12% -10%, rgba(30, 78, 140, .26), transparent 62%),
+    radial-gradient(900px 560px at 88% -6%, rgba(120, 86, 30, .16), transparent 56%),
+    var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: var(--fs-l4a);
+  line-height: 1.7;
+  letter-spacing: .01em;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4, p, dl, dd, dt, ul, ol, li { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+b, strong { font-weight: 600; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+table { width: 100%; border-collapse: collapse; }
+svg { display: block; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+:focus-visible { outline: var(--focus); outline-offset: 2px; border-radius: var(--r-1); }
+::selection { background: rgba(200, 170, 110, .28); color: var(--g-50); }
+
+.wrap { max-width: var(--w-content); margin: 0 auto; padding: 0 var(--sp-6); }
+
+/* 章节标题的通用节奏：LBL + 标题 + 摘要 */
+.kicker {
+  font-size: var(--fs-l4c);
+  letter-spacing: .26em;
+  text-transform: uppercase;
+  color: var(--gold);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ===== 3. 顶部粘性分段导航 ===== */
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(1, 10, 19, .93);
+  border-bottom: 1px solid var(--line);
+}
+.nav::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(200,170,110,.55) 18%, rgba(240,230,210,.75) 50%, rgba(200,170,110,.55) 82%, transparent);
+  opacity: .55;
+}
+.nav-in {
+  max-width: var(--w-content);
+  margin: 0 auto;
+  padding: 0 var(--sp-6);
+  height: var(--h-nav);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-5);
+}
+.nav-brand { display: flex; align-items: center; gap: var(--sp-2); flex: none; }
+.nav-brand svg { width: 22px; height: 24px; }
+.nav-brand span {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  letter-spacing: .12em;
+  color: var(--gold-hi);
+}
+.nav-links { display: flex; align-items: center; gap: var(--sp-1); overflow-x: auto; scrollbar-width: none; }
+.nav-links::-webkit-scrollbar { display: none; }
+.nav-links a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: var(--h-nav);
+  padding: 0 var(--sp-3);
+  font-size: var(--fs-l4a);
+  color: var(--fg-2);
+  white-space: nowrap;
+  transition: color var(--dur-1) var(--ease);
+}
+.nav-links a::after {
+  content: "";
+  position: absolute;
+  left: var(--sp-3); right: var(--sp-3); bottom: 0;
+  height: 2px;
+  background: var(--gold);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--dur-2) var(--ease);
+}
+.nav-links a:hover { color: var(--gold-hi); }
+.nav-links a.is-active { color: var(--g-50); }
+.nav-links a.is-active::after { transform: scaleX(1); }
+.nav-meta {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-l4c);
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+
+/* 脉冲点：只动 transform / opacity */
+.pulse {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--c-400);
+  box-shadow: 0 0 0 0 rgba(10, 200, 185, .55);
+  animation: pulse var(--dur-pulse) var(--ease) infinite;
+  flex: none;
+}
+@keyframes pulse {
+  0%   { transform: scale(1);   opacity: 1; }
+  55%  { transform: scale(1.9); opacity: .18; }
+  100% { transform: scale(1);   opacity: 1; }
+}
+
+/* ===== 4. Hero ===== */
+.hero {
+  position: relative;
+  margin: var(--sp-5) 0 var(--sp-4);
+  clip-path: var(--cut-3);
+  background:
+    linear-gradient(var(--surface-1), var(--surface-1)) padding-box,
+    linear-gradient(160deg, rgba(200,170,110,.52), rgba(30,45,71,.9) 42%, rgba(10,200,185,.28)) border-box;
+  border: 1px solid transparent;
+  overflow: hidden;
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(10, 200, 185, .055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(10, 200, 185, .055) 1px, transparent 1px);
+  background-size: 40px 40px;
+  -webkit-mask-image: radial-gradient(620px 300px at 78% 8%, #000 0%, transparent 78%);
+  mask-image: radial-gradient(620px 300px at 78% 8%, #000 0%, transparent 78%);
+  pointer-events: none;
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--g-400) 22%, var(--g-100) 50%, var(--g-400) 78%, transparent);
+  opacity: .8;
+}
+.hero-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.06fr) auto minmax(220px, .72fr);
+  gap: var(--sp-6);
+  align-items: center;
+  padding: var(--sp-6);
+}
+
+/* 4.1 赛季徽章 + 标题 */
+.hero-id { display: flex; align-items: center; gap: var(--sp-5); min-width: 0; }
+.seal { width: 88px; height: 96px; flex: none; }
+.hero-id-txt { min-width: 0; }
+h1 {
+  font-family: var(--font-serif);
+  font-size: var(--fs-t1);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: .04em;
+  margin: var(--sp-2) 0 var(--sp-2);
+  background: linear-gradient(180deg, #FFFFFF 8%, var(--g-100) 46%, var(--g-400) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 0 32px rgba(200, 170, 110, .16);
+}
+.hero-sub { color: var(--fg-2); font-size: var(--fs-l4a); line-height: 1.7; max-width: 34ch; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.hero-meta {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 12px var(--sp-6);
+  border-top: 1px solid var(--line-soft);
+  background: rgba(255, 255, 255, .012);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-1);
+  background: rgba(255, 255, 255, .025);
+  font-size: var(--fs-l4c);
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+.chip b { color: var(--g-200); font-weight: 600; }
+.chip.is-fresh b { color: var(--win-text); }
+
+/* 4.2 胜率环 + 比分 */
+.hero-rate { display: flex; align-items: center; gap: var(--sp-5); }
+.ring { position: relative; width: 248px; height: 248px; flex: none; }
+.ring svg { width: 100%; height: 100%; }
+.ring-track { fill: none; stroke: var(--n-800); stroke-width: 10; }
+.ring-dash {
+  fill: none;
+  stroke: rgba(200, 170, 110, .22);
+  stroke-width: 1;
+  stroke-dasharray: 2 10;
+}
+.ring-val {
+  fill: none;
+  stroke: url(#ringGrad);
+  stroke-width: 10;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 110px 110px;
+  filter: drop-shadow(0 0 6px rgba(200, 170, 110, .35));
+}
+.ring-in {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+.rate-num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-l1);
+  font-weight: 700;
+  line-height: .92;
+  letter-spacing: -.045em;
+  background: linear-gradient(180deg, #FFFFFF 0%, var(--g-100) 42%, var(--g-400) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.rate-num span { font-size: 32px; font-weight: 600; letter-spacing: 0; margin-left: 2px; }
+.rate-lab {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-l4b);
+  letter-spacing: .26em;
+  color: var(--fg-3);
+}
+.hero-score { min-width: 176px; }
+.score-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-t2);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.score-line .w { color: var(--win-text); }
+.score-line .l { color: var(--lose-text); }
+.score-line i { color: var(--fg-3); font-style: normal; font-size: var(--fs-l3a); }
+.score-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  margin: var(--sp-3) 0 var(--sp-3);
+  border-radius: var(--r-1);
+  overflow: hidden;
+}
+.score-bar i { display: block; height: 100%; }
+.score-bar i.w { width: 50.57%; background: linear-gradient(90deg, var(--c-600), var(--c-400)); }
+.score-bar i.l { flex: 1; background: linear-gradient(90deg, var(--r-500), var(--r-600)); }
+.score-legend { display: flex; gap: var(--sp-4); }
+.score-legend div { display: flex; flex-direction: column; gap: 2px; }
+.score-legend dt { font-size: var(--fs-l4c); color: var(--fg-3); letter-spacing: .12em; }
+.score-legend dd { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: var(--fs-l4a); color: var(--g-200); font-weight: 600; }
+
+/* 4.3 近 10 场 */
+.hero-form { border-left: 1px solid var(--line); padding-left: var(--sp-5); }
+.hero-form .k { font-size: var(--fs-l4c); letter-spacing: .22em; color: var(--fg-3); }
+.form-strip { display: grid; grid-template-columns: repeat(5, 26px); gap: 4px; margin: var(--sp-3) 0; }
+.fb {
+  display: grid;
+  place-items: center;
+  height: 32px;
+  font-size: var(--fs-l4c);
+  font-weight: 600;
+  border-radius: var(--r-1);
+  border: 1px solid transparent;
+}
+.fb.w { color: var(--win-text); background: rgba(10, 200, 185, .12); border-color: rgba(10, 200, 185, .34); }
+.fb.l { color: var(--lose-text); background: rgba(232, 64, 87, .11); border-color: rgba(232, 64, 87, .30); }
+.form-sum { font-size: var(--fs-l4b); color: var(--fg-2); }
+.form-sum b { font-family: var(--font-num); font-size: var(--fs-l3c); color: var(--g-100); }
+.fresh {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--sp-3);
+  font-size: var(--fs-l4c);
+  color: var(--fg-3);
+}
+
+/* ===== 5. KPI 行 ===== */
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-4); }
+.kpi {
+  position: relative;
+  padding: 18px 20px 16px;
+  clip-path: var(--cut-2);
+  background:
+    linear-gradient(var(--surface-2), var(--surface-2)) padding-box,
+    linear-gradient(150deg, rgba(200, 170, 110, .26), rgba(30, 45, 71, .9)) border-box;
+  border: 1px solid transparent;
+}
+.kpi.is-lead { background: linear-gradient(var(--surface-2), var(--surface-2)) padding-box, linear-gradient(150deg, rgba(200,170,110,.6), rgba(30,45,71,.9)) border-box; }
+.kpi .k { font-size: var(--fs-l4c); letter-spacing: .22em; color: var(--fg-3); }
+.kpi .v {
+  margin-top: var(--sp-2);
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-t2);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -.02em;
+  color: var(--g-50);
+}
+.kpi .v small { margin-left: 4px; font-size: var(--fs-l4a); font-weight: 400; color: var(--fg-2); letter-spacing: 0; }
+.kpi .v.name {
+  font-family: var(--font-sans);
+  font-size: var(--fs-l3a);
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: var(--g-100);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 16ch;
+  line-height: 1.35;
+}
+.kpi .v .u { font-size: var(--fs-l4b); color: var(--fg-3); font-weight: 400; margin: 0 6px; }
+.kpi .s { margin-top: var(--sp-2); font-size: var(--fs-l4b); color: var(--fg-3); line-height: 1.6; }
+.kpi .s .badge { vertical-align: middle; margin-left: 2px; }
+.kpi .s b { color: var(--g-200); font-weight: 600; font-variant-numeric: tabular-nums; }
+.kpi .s .w { color: var(--win-text); }
+.kpi .s .l { color: var(--lose-text); }
+
+/* ===== 6. 模块头与折叠 ===== */
+.sec { margin-top: var(--sp-8); scroll-margin-top: calc(var(--h-nav) + 12px); }
+.sec-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding-bottom: var(--sp-3);
+  margin-bottom: var(--sp-4);
+  border-bottom: 1px solid var(--line-soft);
+}
+.sec-title { display: flex; align-items: baseline; gap: var(--sp-3); flex-wrap: wrap; min-width: 0; }
+.idx {
+  font-family: var(--font-num);
+  font-size: var(--fs-l4c);
+  letter-spacing: .2em;
+  color: var(--gold);
+  border-right: 1px solid var(--line);
+  padding-right: var(--sp-3);
+}
+h2 {
+  font-family: var(--font-serif);
+  font-size: var(--fs-t2);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: .06em;
+  color: var(--g-50);
+}
+.sec-sub { font-size: var(--fs-l4b); color: var(--fg-3); }
+.sec-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: none;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  background: rgba(255, 255, 255, .02);
+  font-size: var(--fs-l4b);
+  color: var(--fg-2);
+  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.sec-toggle:hover { border-color: var(--line-gold); background: rgba(200, 170, 110, .08); color: var(--g-100); }
+.sec-toggle:active { transform: translateY(1px); }
+.sec-toggle .chev { transform: translateY(-2px) rotate(45deg); }
+.sec.is-folded .sec-toggle .chev { transform: translateY(-1px) rotate(-45deg); }
+.sec.is-folded .sec-body { display: none; }
+.sec.is-folded .sec-head { border-bottom-color: transparent; margin-bottom: 0; }
+.chev {
+  width: 7px; height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  flex: none;
+  transition: transform var(--dur-2) var(--ease);
+}
+
+/* ===== 7. 面板 / 切角 / 按钮 / 徽章 ===== */
+.panel { background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-3); overflow: hidden; box-shadow: var(--sh-1); }
+.cut {
+  clip-path: var(--cut-3);
+  background:
+    linear-gradient(var(--surface-1), var(--surface-1)) padding-box,
+    linear-gradient(155deg, rgba(200, 170, 110, .34), rgba(30, 45, 71, .95) 55%, rgba(10, 200, 185, .18)) border-box;
+  border: 1px solid transparent;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--r-2);
+  font-size: var(--fs-l4a);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+}
+.btn:active { transform: translateY(1px); }
+.btn-primary { background: linear-gradient(180deg, var(--g-300), var(--g-500)); border-color: rgba(240, 230, 210, .32); color: #160F02; }
+.btn-primary:hover { background: linear-gradient(180deg, var(--g-200), var(--g-400)); }
+.btn-secondary { background: rgba(255, 255, 255, .03); border-color: var(--line); color: var(--g-100); }
+.btn-secondary:hover { border-color: var(--line-gold); background: rgba(200, 170, 110, .09); }
+.btn-ghost { color: var(--fg-2); }
+.btn-ghost:hover { color: var(--g-100); background: rgba(255, 255, 255, .045); }
+.btn.icon { width: 36px; padding: 0; font-size: 15px; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn:disabled:hover { background: none; border-color: var(--line); }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid;
+  border-radius: var(--r-1);
+  font-size: var(--fs-l4c);
+  font-weight: 600;
+  letter-spacing: .06em;
+  white-space: nowrap;
+}
+.badge.win { color: var(--win-text); background: rgba(10, 200, 185, .10); border-color: rgba(10, 200, 185, .36); }
+.badge.lose { color: var(--lose-text); background: rgba(232, 64, 87, .10); border-color: rgba(232, 64, 87, .34); }
+.badge.gold { color: var(--g-200); background: rgba(200, 170, 110, .10); border-color: var(--line-gold); }
+.badge.epic { color: var(--epic-text); background: rgba(123, 92, 255, .12); border-color: rgba(123, 92, 255, .38); }
+.badge.mute { color: var(--fg-2); background: rgba(255, 255, 255, .03); border-color: var(--line); }
+
+/* ===== 8. 玩家榜：领奖台 ===== */
+.podium { display: grid; grid-template-columns: 1fr 1.12fr 1fr; grid-template-areas: "two one three"; gap: var(--sp-4); align-items: end; margin-bottom: var(--sp-4); }
+.pod.p1 { grid-area: one; }
+.pod.p2 { grid-area: two; }
+.pod.p3 { grid-area: three; }
+.pod {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-height: 206px;
+  padding: 18px 20px;
+  position: relative;
+  clip-path: var(--cut-3);
+  background:
+    linear-gradient(var(--surface-1), var(--surface-1)) padding-box,
+    linear-gradient(160deg, rgba(200, 170, 110, .22), rgba(30, 45, 71, .95)) border-box;
+  border: 1px solid transparent;
+}
+.pod::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: currentColor; opacity: .5; }
+.pod.p1 { min-height: 238px; padding: 24px 22px; color: var(--g-400); background: linear-gradient(var(--surface-1), var(--surface-1)) padding-box, linear-gradient(160deg, rgba(200,170,110,.75), rgba(30,45,71,.95) 60%, rgba(200,170,110,.35)) border-box; }
+.pod.p2 { color: var(--n-200); }
+.pod.p3 { color: var(--g-500); }
+.pod-top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.medal {
+  width: 26px; height: 28px;
+  display: grid;
+  place-items: center;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: linear-gradient(180deg, var(--g-200), var(--g-500));
+  color: #14100A;
+  font-family: var(--font-num);
+  font-size: var(--fs-l4b);
+  font-weight: 700;
+}
+.pod.p2 .medal { background: linear-gradient(180deg, #EAF0FA, #9FB0C9); }
+.pod.p3 .medal { background: linear-gradient(180deg, #D8B98A, #8E7038); }
+.pod-tag { font-size: var(--fs-l4c); letter-spacing: .2em; color: var(--fg-3); }
+.pod-person { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.pod-name { font-size: var(--fs-l3a); font-weight: 600; color: var(--g-50); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
+.ptag { margin-left: 3px; font-family: var(--font-num); font-size: var(--fs-l4b); font-weight: 400; color: var(--fg-3); letter-spacing: 0; }
+.pod-meta { font-size: var(--fs-l4c); color: var(--fg-3); margin-top: 2px; }
+.pod-rate {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-t1);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -.03em;
+  color: var(--g-100);
+}
+.pod-rate span { font-size: var(--fs-l4a); color: var(--fg-2); margin-left: 2px; letter-spacing: 0; }
+.bar { height: 6px; border-radius: var(--r-1); background: rgba(255, 255, 255, .06); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--c-600), var(--c-300)); }
+.pod-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.dots { display: flex; gap: 3px; }
+.dot { width: 12px; height: 12px; border-radius: var(--r-1); background: rgba(255, 255, 255, .09); }
+.dot.w { background: var(--win); }
+.dot.l { background: transparent; border: 1px solid rgba(232, 64, 87, .8); }
+.score { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: var(--fs-l4b); color: var(--g-200); }
+
+/* 排行榜表 */
+.board th {
+  padding: 10px 16px;
+  background: rgba(255, 255, 255, .015);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-l4c);
+  font-weight: 600;
+  letter-spacing: .14em;
+  color: var(--fg-3);
+  text-align: left;
+  white-space: nowrap;
+}
+.board td { padding: 12px 16px; border-bottom: 1px solid var(--line-soft); font-size: var(--fs-l3c); color: var(--fg); }
+.board tbody tr { transition: background var(--dur-1) var(--ease); }
+.board tbody tr:hover { background: rgba(200, 170, 110, .05); }
+.board tbody tr:last-child td { border-bottom: 1px solid var(--line-soft); }
+.rank {
+  width: 26px; height: 26px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--r-1);
+  font-family: var(--font-num);
+  font-size: var(--fs-l4b);
+  color: var(--fg-2);
+}
+.pcell { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.pname { font-weight: 600; color: var(--g-100); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+.rate-cell { display: flex; align-items: center; gap: var(--sp-3); min-width: 150px; }
+.rate-cell .bar { flex: 1; }
+.pct { width: 52px; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: 600; color: var(--g-100); }
+.board-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 12px 16px;
+  font-size: var(--fs-l4b);
+  color: var(--fg-3);
+  background: rgba(255, 255, 255, .012);
+}
+
+/* ===== 9. 锐评 ===== */
+.crit-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--sp-4); align-items: start; }
+.crit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: 20px;
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  box-shadow: var(--sh-1);
+}
+.crit-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3); }
+.crit-name { font-size: var(--fs-l3b); font-weight: 600; color: var(--g-50); }
+.crit-meta { margin-top: 4px; font-size: var(--fs-l4c); color: var(--fg-3); }
+.crit-summary { font-size: var(--fs-l3b); line-height: 1.7; color: var(--g-100); }
+.crit-more { border-top: 1px solid var(--line-soft); padding-top: 10px; }
+.crit-more > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--fs-l4b);
+  color: var(--fg-2);
+  transition: color var(--dur-1) var(--ease);
+}
+.crit-more > summary::-webkit-details-marker { display: none; }
+.crit-more > summary:hover { color: var(--g-100); }
+.crit-more > summary .chev { margin-left: auto; transform: rotate(-45deg); }
+.crit-more[open] > summary .chev { transform: rotate(45deg); }
+.crit-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-4); margin-top: var(--sp-3); }
+.crit-block h4 { display: flex; align-items: center; gap: 6px; font-size: var(--fs-l4c); font-weight: 600; letter-spacing: .14em; margin-bottom: 6px; }
+.crit-block h4::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+.crit-block.weakness h4 { color: var(--lose-text); }
+.crit-block.strength h4 { color: var(--win-text); }
+.crit-block.advice h4 { color: var(--g-300); }
+.crit-block li { position: relative; padding-left: 12px; font-size: var(--fs-l4a); line-height: 1.75; color: var(--fg-2); }
+.crit-block li::before { content: ""; position: absolute; left: 0; top: .78em; width: 4px; height: 1px; background: var(--fg-3); }
+.crit-ev { margin-top: var(--sp-3); padding-top: 10px; border-top: 1px dashed var(--line); font-size: var(--fs-l4c); line-height: 1.75; color: var(--fg-3); }
+.crit-pending { color: var(--warn-text); }
+.more-row { display: flex; justify-content: center; margin-top: var(--sp-4); }
+
+/* ===== 10. 复盘：头 + 选择器 ===== */
+.sec-ctl { display: flex; align-items: center; gap: var(--sp-2); flex: none; }
+.sel { position: relative; display: inline-flex; }
+.sel select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 36px;
+  max-width: 340px;
+  padding: 0 34px 0 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  color: var(--g-100);
+  font-family: inherit;
+  font-size: var(--fs-l4a);
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+.sel select:hover { border-color: var(--line-gold); }
+.sel select:focus-visible { outline: var(--focus); outline-offset: 2px; }
+.sel .chev { position: absolute; right: 13px; top: 50%; margin-top: -6px; pointer-events: none; color: var(--fg-2); }
+
+/* ===== 11. 复盘：经济差曲线 ===== */
+.chart-panel { position: relative; }
+.chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line-soft);
+  flex-wrap: wrap;
+}
+.chart-head .k { font-size: var(--fs-l4c); letter-spacing: .2em; color: var(--fg-3); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: var(--fs-l4c); color: var(--fg-3); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: var(--r-1); }
+.chart { position: relative; padding: 10px 12px 6px; }
+.chart svg { width: 100%; height: auto; display: block; }
+.chart .axis-text { fill: var(--fg-3); font-size: 11px; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.chart .grid-line { stroke: #16263C; stroke-width: 1; }
+.chart .zero-line { stroke: #3A4A63; stroke-width: 1; }
+.chart .lane-base { stroke: #1B2739; stroke-width: 1; }
+.chart .lane-label { fill: var(--fg-3); font-size: 11px; font-family: var(--font-sans); }
+.chart .up-line { fill: none; stroke: var(--c-400); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .up-area { fill: url(#gUp); }
+.chart .down-area { fill: url(#gDown); }
+.chart .ev-steal { stroke: var(--g-400); stroke-width: 1; stroke-dasharray: 4 4; opacity: .8; }
+.chart .pulse-ring {
+  fill: none;
+  stroke: var(--g-300);
+  stroke-width: 1.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: stealPulse var(--dur-pulse) var(--ease) infinite;
+}
+@keyframes stealPulse {
+  0%   { transform: scale(.6); opacity: .9; }
+  70%  { transform: scale(1.9); opacity: 0; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+.tip {
+  position: absolute;
+  z-index: 5;
+  min-width: 132px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+  box-shadow: var(--sh-2);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, calc(-100% - 12px));
+  transition: opacity var(--dur-1) var(--ease);
+}
+.tip.on { opacity: 1; }
+.tip .t { font-family: var(--font-num); font-size: var(--fs-l4c); color: var(--fg-3); }
+.tip .d { margin-top: 2px; font-family: var(--font-num); font-size: var(--fs-l3c); font-weight: 600; }
+.tip .e { margin-top: 4px; font-size: var(--fs-l4c); color: var(--fg-2); line-height: 1.5; }
+.chart-hint { padding: 0 18px 12px; font-size: var(--fs-l4c); color: var(--fg-3); }
+
+/* ===== 12. 复盘：2×2 统计 + 抢龙高光 ===== */
+.grid-2 { display: grid; grid-template-columns: 1.05fr .95fr; gap: var(--sp-4); margin-top: var(--sp-4); }
+.stat4 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  overflow: hidden;
+}
+.stat { padding: 14px 18px 16px; background: var(--surface-1); }
+.stat .k { font-size: var(--fs-l4c); letter-spacing: .16em; color: var(--fg-3); }
+.stat .v {
+  margin-top: 6px;
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-t3);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -.02em;
+  color: var(--g-50);
+}
+.stat .v.w { color: var(--win-text); }
+.stat .v.l { color: var(--lose-text); }
+.stat .s { margin-top: 4px; font-size: var(--fs-l4c); color: var(--fg-3); }
+.steal {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: 18px 20px;
+  overflow: hidden;
+  clip-path: var(--cut-3);
+  background:
+    linear-gradient(150deg, rgba(200, 170, 110, .10), var(--surface-2) 46%) padding-box,
+    linear-gradient(150deg, rgba(200, 170, 110, .75), rgba(30, 45, 71, .9)) border-box;
+  border: 1px solid transparent;
+}
+.steal-ico {
+  width: 52px; height: 58px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: linear-gradient(180deg, var(--g-200), var(--g-600));
+  color: #14100A;
+}
+.steal-ico svg { width: 24px; height: 24px; }
+.steal-txt { min-width: 0; }
+.steal-txt .k { font-size: var(--fs-l4c); letter-spacing: .22em; color: var(--g-300); }
+.steal-title { margin-top: 2px; font-family: var(--font-serif); font-size: var(--fs-t3); line-height: 1.25; letter-spacing: .04em; color: var(--g-50); }
+.steal-meta { margin-top: 4px; font-size: var(--fs-l4b); color: var(--fg-2); }
+.steal-time {
+  margin-left: auto;
+  text-align: right;
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-t3);
+  font-weight: 700;
+  color: var(--g-200);
+}
+.steal-time small { display: block; margin-top: 2px; font-family: var(--font-sans); font-size: var(--fs-l4c); font-weight: 400; color: var(--fg-3); }
+
+/* ===== 13. 复盘：双方阵容 ===== */
+.lineups { padding: 18px; margin-top: var(--sp-4); }
+.lu { display: grid; grid-template-columns: 1fr 48px 1fr; gap: var(--sp-3); }
+.lu-col-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--line-soft);
+  font-size: var(--fs-l4c);
+  letter-spacing: .18em;
+}
+.lu-col-head.ours { color: var(--win-text); }
+.lu-col-head.enemy { color: var(--lose-text); }
+.lu-col-head b { margin-left: auto; font-family: var(--font-num); font-size: var(--fs-l4b); color: var(--fg-2); }
+.lu-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 6px;
+  border-radius: var(--r-2);
+  transition: background var(--dur-1) var(--ease);
+}
+.lu-row:hover { background: rgba(255, 255, 255, .035); }
+.lu-main { flex: 1; min-width: 0; }
+.lu-champ { display: block; font-size: var(--fs-l3c); font-weight: 600; color: var(--g-100); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lu-name { display: block; font-size: var(--fs-l4c); color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lu-pos {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-1);
+  font-size: var(--fs-l4c);
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+.lu-rank {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid rgba(200, 170, 110, .32);
+  border-radius: var(--r-1);
+  background: rgba(200, 170, 110, .07);
+  font-size: var(--fs-l4c);
+  color: var(--g-300);
+  white-space: nowrap;
+}
+.lu-kda { flex: none; min-width: 52px; text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: var(--fs-l4b); color: var(--fg-2); }
+.vs { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); padding-top: 30px; }
+.vs-line { width: 1px; flex: 1; background: linear-gradient(180deg, transparent, var(--line-strong) 20%, var(--line-strong) 80%, transparent); }
+.vs-badge {
+  flex: none;
+  padding: 3px 6px;
+  border: 1px solid var(--line-gold);
+  border-radius: var(--r-1);
+  background: var(--surface-2);
+  font-family: var(--font-serif);
+  font-size: var(--fs-l4b);
+  letter-spacing: .1em;
+  color: var(--g-400);
+}
+
+/* 英雄头像：CDN + 首字兜底 */
+.av {
+  position: relative;
+  flex: none;
+  width: 44px; height: 44px;
+  border-radius: var(--r-2);
+  overflow: hidden;
+  background: #0B1727;
+  border: 1px solid rgba(200, 170, 110, .22);
+}
+.av i {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  font-size: var(--fs-l3c);
+  font-weight: 600;
+  color: var(--g-200);
+  background: linear-gradient(160deg, hsl(var(--av-h, 210) 45% 20%), hsl(var(--av-h, 210) 42% 10%));
+}
+.av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.av.ours { border-color: rgba(10, 200, 185, .45); }
+.av.enemy { border-color: rgba(232, 64, 87, .40); }
+.av.sm { width: 32px; height: 32px; border-radius: var(--r-1); }
+.av.sm i { font-size: var(--fs-l4b); }
+.av.lg { width: 52px; height: 52px; }
+.av.lg i { font-size: var(--fs-l3a); }
+
+/* ===== 14. 复盘：经济补刀热力 ===== */
+.heat { padding: 18px; margin-top: var(--sp-4); }
+.heat table th {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: var(--fs-l4c);
+  font-weight: 600;
+  letter-spacing: .1em;
+  color: var(--fg-3);
+  text-align: right;
+  white-space: nowrap;
+}
+.heat table th:first-child { text-align: left; }
+.heat td { padding: 4px 6px; text-align: right; }
+.heat td:first-child { padding-left: 8px; text-align: left; }
+.hcell {
+  position: relative;
+  display: block;
+  padding: 7px 8px;
+  border-radius: var(--r-1);
+  overflow: hidden;
+}
+.hcell::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: calc(var(--v, 0) * 100%);
+  background: linear-gradient(90deg, rgba(10, 200, 185, .26), rgba(10, 200, 185, .03));
+}
+.hcell b { position: relative; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: 600; font-size: var(--fs-l4b); color: var(--g-200); }
+.hcell small { position: relative; margin-left: 4px; font-family: var(--font-num); font-size: var(--fs-l4c); color: var(--fg-3); }
+.heat .who { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-l4b); color: var(--g-100); }
+.heat .who span { white-space: nowrap; }
+
+/* ===== 15. 复盘：关键事件时间轴 ===== */
+.events { padding: 8px 18px 18px; margin-top: var(--sp-4); }
+.ev-group { position: relative; }
+.ev-group::before {
+  content: "";
+  position: absolute;
+  left: 66px; top: 34px; bottom: 6px;
+  width: 1px;
+  background: var(--line-soft);
+}
+.ev-gh {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 0 6px;
+  font-size: var(--fs-l4c);
+  letter-spacing: .16em;
+  color: var(--fg-3);
+}
+.ev-gh::after { content: ""; flex: 1; height: 1px; background: var(--line-soft); }
+.ev-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 48px 26px 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(30, 45, 71, .45);
+}
+.ev-group .ev-row:last-child { border-bottom: 0; }
+.ev-t { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: var(--fs-l4b); color: var(--fg-3); }
+.ev-ico { width: 20px; height: 20px; display: grid; place-items: center; background: var(--surface-1); border-radius: var(--r-1); }
+.ev-row.ours .ev-ico { color: var(--win-text); }
+.ev-row.enemy .ev-ico { color: var(--lose-text); }
+.ev-row.gold .ev-ico { color: var(--g-300); }
+.ev-d {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: var(--fs-l4a);
+  line-height: 1.55;
+  color: var(--fg);
+}
+.ev-d b { color: var(--g-100); font-weight: 600; }
+.ev-d em { font-style: normal; color: var(--lose-text); }
+.ev-d u { text-decoration: none; color: var(--g-300); }
+.events-more { display: flex; justify-content: center; padding-top: var(--sp-3); }
+
+/* ===== 16. 对局明细 ===== */
+.matches { margin-top: 0; }
+.mg-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--line-soft);
+  background: rgba(255, 255, 255, .018);
+  font-size: var(--fs-l4c);
+  letter-spacing: .14em;
+  color: var(--fg-3);
+}
+.mg-head b { font-family: var(--font-num); font-weight: 600; color: var(--g-200); }
+.mg-head .sp { margin-left: auto; }
+.mrow {
+  display: grid;
+  grid-template-columns: 4px 92px 58px 1fr 60px;
+  gap: 14px;
+  align-items: center;
+  height: 48px;
+  border-bottom: 1px solid var(--line-soft);
+  transition: background var(--dur-1) var(--ease);
+}
+.mrow:hover { background: rgba(200, 170, 110, .045); }
+.mrow .band { height: 100%; background: var(--c-400); opacity: .8; }
+.mrow.lose .band { background: var(--r-400); opacity: .75; }
+.mrow .mt { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: var(--fs-l4b); color: var(--fg-3); padding-left: 0; }
+.mrow .res { display: flex; }
+.mrow .lu-txt { padding-right: 8px; font-size: var(--fs-l4b); color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mrow .dur { padding-right: 18px; text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: var(--fs-l4b); color: var(--fg-3); }
+.load-more {
+  width: 100%;
+  height: 48px;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-l4b);
+  color: var(--fg-2);
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.load-more:hover { background: rgba(200, 170, 110, .07); color: var(--g-100); }
+
+/* ===== 17. 页尾口径（折叠） ===== */
+.note { margin-top: var(--sp-7); border: 1px solid var(--line); border-radius: var(--r-3); background: var(--surface-1); overflow: hidden; }
+.note > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 14px 18px;
+  font-size: var(--fs-l4b);
+  color: var(--fg-2);
+  cursor: pointer;
+  list-style: none;
+}
+.note > summary::-webkit-details-marker { display: none; }
+.note > summary:hover { color: var(--g-100); }
+.note > summary .chev { margin-left: auto; transform: rotate(-45deg); }
+.note[open] > summary .chev { transform: rotate(45deg); }
+.note .lines { padding: 0 18px 16px; font-size: var(--fs-l4c); line-height: 1.9; color: var(--fg-3); }
+.note .lines p + p { margin-top: 6px; }
+.note .lines code { padding: 1px 5px; border-radius: var(--r-1); background: rgba(255, 255, 255, .05); color: var(--g-200); font-family: ui-monospace, Consolas, monospace; }
+
+/* ===== 18. 状态与无数据 ===== */
+.banner {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 12px 16px;
+  margin-bottom: var(--sp-4);
+  border: 1px solid rgba(224, 163, 58, .42);
+  border-left: 3px solid var(--warn);
+  border-radius: var(--r-2);
+  background: rgba(224, 163, 58, .08);
+  font-size: var(--fs-l4b);
+  color: var(--warn-text);
+}
+.banner .btn { margin-left: auto; height: 30px; }
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--fg-2);
+}
+.empty svg { width: 56px; height: 60px; opacity: .7; }
+.empty h3 { font-family: var(--font-serif); font-size: var(--fs-l3a); color: var(--g-100); letter-spacing: .04em; }
+.empty p { font-size: var(--fs-l4b); color: var(--fg-3); line-height: 1.8; max-width: 40ch; }
+.sk { position: relative; height: 12px; border-radius: var(--r-1); background: var(--n-850); overflow: hidden; }
+.sk::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(200, 170, 110, .16), transparent);
+  transform: translateX(-100%);
+  animation: shimmer 1400ms var(--ease) infinite;
+}
+@keyframes shimmer { to { transform: translateX(100%); } }
+.sk-line { display: flex; flex-direction: column; gap: 10px; padding: 18px; }
+
+/* ===== 19. Toast / 返回顶部 ===== */
+.toast {
+  position: fixed;
+  right: 24px;
+  bottom: 80px;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid rgba(10, 200, 185, .45);
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+  box-shadow: var(--sh-2);
+  font-size: var(--fs-l4a);
+  color: var(--g-100);
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
+}
+.toast.on { opacity: 1; transform: none; }
+.toast svg { width: 16px; height: 16px; color: var(--c-400); flex: none; }
+.to-top {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 60;
+  width: 44px; height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+  color: var(--fg-2);
+  box-shadow: var(--sh-2);
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease), border-color var(--dur-1);
+}
+.to-top.on { opacity: 1; transform: none; pointer-events: auto; }
+.to-top:hover { border-color: var(--line-gold); color: var(--g-100); }
+
+/* ===== 20. 附录（状态演示区） ===== */
+.appx { margin: var(--sp-9) 0 var(--sp-8); padding-top: var(--sp-6); border-top: 1px dashed var(--line); }
+.appx-head { display: flex; align-items: baseline; gap: var(--sp-3); margin-bottom: var(--sp-4); }
+.appx h3 { font-family: var(--font-serif); font-size: 24px; letter-spacing: .06em; color: var(--g-100); }
+.appx .hint { font-size: var(--fs-l4b); color: var(--fg-3); }
+.demo-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--sp-4); }
+.demo { padding: 18px; border: 1px solid var(--line); border-radius: var(--r-3); background: var(--surface-1); }
+.demo .dk { font-size: var(--fs-l4c); letter-spacing: .2em; color: var(--fg-3); margin-bottom: var(--sp-3); }
+.demo-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.demo-row + .demo-row { margin-top: var(--sp-3); }
+
+/* ===== 21. 响应式（覆盖顺序：1180 → 1023 → 767 → 479） ===== */
+@media (max-width: 1279px) {
+  .crit-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 1180px) {
+  .hero-grid { grid-template-columns: minmax(0, 1fr) auto; }
+  .hero-form { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); padding-left: 0; padding-top: var(--sp-4); }
+  .form-strip { grid-template-columns: repeat(10, 1fr); max-width: 460px; }
+  .board th:nth-child(5) { width: 180px; }
+  .board th:nth-child(7) { width: 160px; }
+}
+
+@media (max-width: 1023px) {
+  .wrap, .nav-in { padding: 0 20px; }
+  .hero-grid { grid-template-columns: 1fr; }
+  .hero-rate { justify-content: flex-start; }
+  .kpis { grid-template-columns: repeat(2, 1fr); }
+  .podium { grid-template-columns: 1fr; grid-template-areas: "one" "two" "three"; }
+  .pod, .pod.p1 { min-height: 0; }
+  .grid-2 { grid-template-columns: 1fr; }
+  .crit-cols { grid-template-columns: repeat(3, 1fr); }
+  .board th:nth-child(4), .board td.c-wl { display: none; }
+  .board th:nth-child(7), .board td.c-dots { display: none; }
+  .pname { max-width: none; }
+}
+
+@media (max-width: 767px) {
+  body { font-size: 13px; }
+  .wrap, .nav-in { padding: 0 16px; }
+  :root { --h-nav: 48px; --fs-l1: 72px; --fs-t1: 28px; --fs-t2: 24px; --fs-t3: 24px; }
+  h1 { margin: var(--sp-2) 0; }
+  .nav-meta { display: none; }
+  .nav-brand span { font-size: 14px; }
+  .nav-links a { height: var(--h-nav); padding: 0 10px; font-size: 12px; }
+  .hero-grid { grid-template-columns: 1fr; gap: var(--sp-5); padding: 20px 16px; }
+  .hero-id { gap: var(--sp-3); }
+  .seal { width: 64px; height: 70px; }
+  .hero-sub { max-width: none; }
+  .hero-meta { padding: 10px 16px; }
+  .hero-rate { justify-content: center; gap: var(--sp-4); }
+  .ring { width: 190px; height: 190px; }
+  .rate-num span { font-size: 22px; }
+  .hero-score { min-width: 0; }
+  .score-line { font-size: 24px; }
+  .kpis { gap: var(--sp-2); }
+  .kpi { padding: 14px 14px 12px; }
+  .kpi .v { font-size: 24px; }
+  .kpi .v.name { font-size: 16px; }
+  .sec { margin-top: var(--sp-6); }
+  .sec-head { flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+  .sec-title { width: 100%; }
+  .sec-title h2 { white-space: nowrap; }
+  .sec-ctl { width: 100%; justify-content: flex-end; }
+  .sec-ctl .sel { flex: 1; min-width: 0; }
+  .sec-ctl .sel select { width: 100%; max-width: none; height: 40px; }
+  .idx { padding-right: var(--sp-2); }
+  .form-strip { grid-template-columns: repeat(10, 1fr); }
+  .podium { grid-template-columns: 1fr; grid-template-areas: "one" "two" "three"; gap: var(--sp-2); }
+  .pod, .pod.p1 { padding: 14px 16px; gap: var(--sp-2); min-height: 0; }
+  .pod-rate { font-size: 26px; }
+  .board thead { display: none; }
+  .board tbody tr {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    gap: 3px var(--sp-3);
+    align-items: center;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .board tbody td { padding: 0; border: 0; }
+  .board tbody td.c-rank { grid-column: 1; grid-row: 1 / span 3; align-self: start; }
+  .board tbody td.c-name { grid-column: 2 / -1; grid-row: 1; }
+  .board tbody td.c-name .pname { max-width: none; }
+  .board tbody td.c-games { grid-column: 2; grid-row: 2; text-align: left; }
+  .board tbody td.c-score { grid-column: 3; grid-row: 2; text-align: right; }
+  .board tbody td.c-rate { grid-column: 2 / -1; grid-row: 3; }
+  .board tbody td.c-dots { display: block; grid-column: 2 / -1; grid-row: 4; }
+  .board tbody td.c-games::before,
+  .board tbody td.c-score::before { font-size: 11px; color: var(--fg-3); margin-right: 4px; }
+  .board tbody td.c-games::before { content: "场次"; }
+  .board tbody td.c-score::before { content: "评分"; }
+  .board tbody td.c-wl { display: none; }
+  .board tbody td.c-name .av { display: none; }
+  .rate-cell { min-width: 0; }
+  .lu { grid-template-columns: 1fr 32px 1fr; gap: var(--sp-2); }
+  .lu-row { display: grid; grid-template-columns: 34px minmax(0, 1fr); grid-template-rows: auto auto; gap: 3px 8px; height: auto; padding: 6px 0; align-items: center; }
+  .lu-row .av { grid-column: 1; grid-row: 1 / span 2; align-self: center; }
+  .lu-main { grid-column: 2; grid-row: 1; }
+  .lu-rank { grid-column: 2; grid-row: 2; justify-self: start; }
+  .lu-name, .lu-kda, .lu-pos { display: none; }
+  .av { width: 34px; height: 34px; }
+  .av.sm { width: 28px; height: 28px; }
+  .lu-champ { font-size: 13px; }
+  .vs { padding-top: 24px; }
+  .vs-badge { font-size: 11px; padding: 2px 4px; }
+  .chart { padding: 6px 6px 2px; }
+  .chart-head { padding: 12px 14px; }
+  .stat .v { font-size: 22px; }
+  .steal { padding: 14px 16px; gap: var(--sp-3); }
+  .steal-title { font-size: 20px; }
+  .steal-time { font-size: 20px; }
+  .heat { padding: 14px 10px; }
+  .heat table th { padding: 4px; font-size: 11px; }
+  .heat td { padding: 2px; }
+  .heat td:first-child { width: 96px; padding-left: 2px; }
+  .heat .who { gap: 6px; font-size: 11px; }
+  .heat .who span { display: inline; }
+  .heat .hcell { padding: 4px 5px; }
+  .heat .hcell b { display: block; font-size: 11px; }
+  .heat .hcell small { display: block; margin-left: 0; font-size: 11px; }
+  .events { padding: 4px 14px 14px; }
+  .ev-group::before { left: 56px; }
+  .ev-row { grid-template-columns: 40px 24px 1fr; gap: 8px; }
+  .mrow { grid-template-columns: 3px 1fr auto; grid-template-rows: auto auto; gap: 2px 10px; height: auto; padding: 10px 14px 10px 0; }
+  .mrow .band { grid-row: 1 / 3; }
+  .mrow .mt { grid-column: 2; grid-row: 1; }
+  .mrow .res { grid-column: 3; grid-row: 1; justify-content: flex-end; }
+  .mrow .lu-txt { grid-column: 2 / -1; grid-row: 2; padding-right: 0; font-size: 11px; }
+  .mrow .dur { display: none; }
+  .demo-grid { grid-template-columns: 1fr; }
+  .toast { left: 16px; right: 16px; bottom: 76px; }
+  .to-top { right: 16px; bottom: 16px; }
+  .appx { margin-top: var(--sp-8); }
+}
+
+@media (max-width: 479px) {
+  .ring { width: 184px; height: 184px; }
+  .hero-score { width: 100%; }
+  .nav-in { gap: var(--sp-3); }
+  .nav-brand span { font-size: 13px; letter-spacing: .06em; }
+  .nav-links a { padding: 0 7px; font-size: 11px; }
+  .kpi .k { letter-spacing: .16em; }
+  .crit { padding: 16px; }
+  .crit-cols { grid-template-columns: 1fr; gap: var(--sp-3); }
+  .ev-row { grid-template-columns: 36px 22px 1fr; }
+  .ev-group::before { left: 50px; }
+}
+
+@media (max-width: 374px) {
+  .hero-rate { flex-direction: column; align-items: center; }
+}
+
+/* ===== 22. 动效降级 / 重渲染不重播 ===== */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+  .pulse, .chart .pulse-ring, .sk::after { animation: none !important; }
+}
+/* 增量合并后 boot() 重渲染：给 #app 加 data-boot="2+"，入场动画不再播放 */
+[data-boot="2"] .anim-in, [data-boot="3"] .anim-in { animation: none !important; }
+
+</style>
+</head>
+<body>
+<header class="nav">
+  <div class="nav-in">
+    <a class="nav-brand" href="#hero" aria-label="回到概览">
+      <svg viewBox="0 0 22 24" aria-hidden="true">
+        <path d="M11 1 21 6.5v11L11 23 1 17.5v-11z" fill="rgba(200,170,110,.10)" stroke="#C8AA6E" stroke-width="1.2"/>
+        <circle cx="11" cy="8" r="1.4" fill="#F0E6D2"/>
+        <circle cx="7" cy="12.5" r="1.2" fill="#C8AA6E"/>
+        <circle cx="15" cy="12.5" r="1.2" fill="#C8AA6E"/>
+        <circle cx="8.6" cy="17" r="1.1" fill="#0AC8B9"/>
+        <circle cx="13.4" cy="17" r="1.1" fill="#0AC8B9"/>
+      </svg>
+      <span>五人车战报</span>
+    </a>
+    <nav class="nav-links" aria-label="分段导航">
+      <a href="#hero" class="is-active">概览</a>
+      <a href="#players">玩家榜</a>
+      <a href="#critique">锐评</a>
+      <a href="#review">复盘</a>
+      <a href="#matches">明细</a>
+    </nav>
+    <div class="nav-meta"><i class="pulse" aria-hidden="true"></i>12-16 22:44 更新</div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- ========== 01 概览：Hero ========== -->
+  <section class="hero" id="hero">
+    <div class="hero-grid">
+      <div class="hero-id">
+        <svg class="seal" viewBox="0 0 88 96" aria-hidden="true">
+          <defs>
+            <linearGradient id="badgeGold" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#F0E6D2"/>
+              <stop offset=".55" stop-color="#C8AA6E"/>
+              <stop offset="1" stop-color="#8E7038"/>
+            </linearGradient>
+          </defs>
+          <path d="M44 2 84 24v48L44 94 4 72V24z" fill="#0B1727" stroke="url(#badgeGold)" stroke-width="1.6"/>
+          <path d="M44 11 75 28.5v39L44 85 13 67.5v-39z" fill="none" stroke="rgba(200,170,110,.30)" stroke-width="1"/>
+          <path d="M44 26l6 10-6 10-6-10z" fill="#C8AA6E"/>
+          <path d="M28 50l4-7 5 4-4 7z" fill="#C8AA6E" opacity=".75"/>
+          <path d="M60 50l-4-7-5 4 4 7z" fill="#C8AA6E" opacity=".75"/>
+          <path d="M35 66l4-7 5 3-4 7z" fill="#0AC8B9" opacity=".8"/>
+          <path d="M53 66l-4-7-5 3 4 7z" fill="#0AC8B9" opacity=".8"/>
+          <text x="44" y="84" text-anchor="middle" fill="#C8AA6E" font-family="Arial, sans-serif" font-size="9" letter-spacing="2">S26</text>
+        </svg>
+        <div class="hero-id-txt">
+          <p class="kicker">SEASON 2026 · RANKED FLEX</p>
+          <h1>五人车战报</h1>
+          <p class="hero-sub">仅统计名单内恰好 5 人同队、队列 440（灵活组排）的对局。</p>
+        </div>
+      </div>
+
+      <div class="hero-rate">
+        <div class="ring">
+          <svg viewBox="0 0 216 216" aria-hidden="true">
+            <defs>
+              <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#F0E6D2"/>
+                <stop offset=".5" stop-color="#C8AA6E"/>
+                <stop offset="1" stop-color="#8E7038"/>
+              </linearGradient>
+            </defs>
+            <circle class="ring-track" cx="108" cy="108" r="98" stroke-width="10"/>
+            <circle class="ring-dash" cx="108" cy="108" r="108"/>
+            <circle class="ring-val" cx="108" cy="108" r="98" stroke-dasharray="615.75" stroke-dashoffset="304.3"/>
+          </svg>
+          <div class="ring-in">
+            <div class="rate-num">50.6<span>%</span></div>
+            <div class="rate-lab">团队胜率</div>
+          </div>
+        </div>
+        <div class="hero-score">
+          <div class="score-line"><span class="w">44</span><i>:</i><span class="l">43</span></div>
+          <div class="score-bar" aria-hidden="true"><i class="w"></i><i class="l"></i></div>
+          <dl class="score-legend">
+            <div><dt>胜</dt><dd class="num">44</dd></div>
+            <div><dt>负</dt><dd class="num">43</dd></div>
+            <div><dt>场均</dt><dd class="num">28:14</dd></div>
+          </dl>
+        </div>
+      </div>
+
+      <div class="hero-form">
+        <p class="k">近 10 场</p>
+        <div class="form-strip" aria-hidden="true">
+          <span class="fb l">负</span><span class="fb l">负</span><span class="fb w">胜</span><span class="fb w">胜</span><span class="fb l">负</span>
+          <span class="fb l">负</span><span class="fb w">胜</span><span class="fb l">负</span><span class="fb l">负</span><span class="fb l">负</span>
+        </div>
+        <p class="form-sum"><b>3</b> 胜 <b>7</b> 负 · 左为最新一局</p>
+        <p class="fresh"><i class="pulse" aria-hidden="true"></i>12-16 22:44 生成 · 增量 0</p>
+      </div>
+    </div>
+    <div class="hero-meta">
+      <span class="chip">名单 <b>9 人</b></span>
+      <span class="chip">覆盖 <b>11-17 → 12-16</b></span>
+      <span class="chip">来源 <b>LCU 快照</b></span>
+      <span class="chip">候选 <b>34 场</b> · 剔除 7</span>
+      <span class="chip">快照版本 <b>2026-12-16T14:44Z</b></span>
+    </div>
+  </section>
+
+  <!-- ========== 01b KPI ========== -->
+  <section class="kpis">
+    <article class="kpi is-lead">
+      <p class="k">对局总数</p>
+      <p class="v">87<small>场</small></p>
+      <p class="s">覆盖 30 天 · 平均每天 <b>2.9</b> 场</p>
+    </article>
+    <article class="kpi">
+      <p class="k">胜率王</p>
+      <p class="v name">SWZ丶Wind</p>
+      <p class="s"><b>53.5%</b> 胜率 · 71 场 · 评分 3.9</p>
+    </article>
+    <article class="kpi">
+      <p class="k">评分王</p>
+      <p class="v name">SWZ丶chilli</p>
+      <p class="s"><b>8.5</b> 分 · 87 场 · 胜率 50.6%</p>
+    </article>
+    <article class="kpi">
+      <p class="k">近 10 场</p>
+      <p class="v"><span class="w">3</span><span class="u">胜</span><span class="l">7</span><span class="u">负</span></p>
+      <p class="s">最近一局 12-16 22:04 <span class="badge lose">负</span></p>
+    </article>
+  </section>
+
+  <!-- ========== 02 玩家榜 ========== -->
+  <section class="sec" id="players">
+    <div class="sec-head">
+      <div class="sec-title">
+        <span class="idx">02</span>
+        <h2>玩家榜</h2>
+        <span class="sec-sub">按胜率排序 · 同胜率场次多者优先 · 0 场不计入排名</span>
+      </div>
+      <button class="sec-toggle" type="button" data-fold="players" aria-expanded="true">
+        <span class="sec-meta">9 人</span><span class="chev"></span>
+      </button>
+    </div>
+    <div class="sec-body">
+      <div class="podium">
+        <article class="pod p1">
+          <div class="pod-top"><span class="medal">1</span><span class="pod-tag">胜率王</span></div>
+          <div class="pod-person">
+            <span class="av lg" style="--av-h: 212"><i>W</i></span>
+            <div>
+              <p class="pod-name">SWZ丶Wind<span class="ptag">#43621</span></p>
+              <p class="pod-meta">71 场 · 38 胜 33 负</p>
+            </div>
+          </div>
+          <p class="pod-rate">53.5<span>%</span></p>
+          <div class="bar"><i style="width: 53.5%"></i></div>
+          <div class="pod-foot">
+            <span class="dots" title="左为最近一局">
+              <i class="dot l"></i><i class="dot l"></i><i class="dot w"></i><i class="dot w"></i><i class="dot l"></i>
+              <i class="dot l"></i><i class="dot w"></i><i class="dot l"></i><i class="dot l"></i><i class="dot l"></i>
+            </span>
+            <span class="score">近 10 场 3 胜</span>
+          </div>
+        </article>
+
+        <article class="pod p2">
+          <div class="pod-top"><span class="medal">2</span><span class="pod-tag">出场最多</span></div>
+          <div class="pod-person">
+            <span class="av lg" style="--av-h: 268"><i>s</i></span>
+            <div>
+              <p class="pod-name">SWZ丶sugar<span class="ptag">#42163</span></p>
+              <p class="pod-meta">84 场 · 44 胜 40 负</p>
+            </div>
+          </div>
+          <p class="pod-rate">52.4<span>%</span></p>
+          <div class="bar"><i style="width: 52.4%"></i></div>
+          <div class="pod-foot">
+            <span class="dots" title="左为最近一局">
+              <i class="dot l"></i><i class="dot l"></i><i class="dot w"></i><i class="dot w"></i><i class="dot l"></i>
+              <i class="dot l"></i><i class="dot w"></i><i class="dot l"></i><i class="dot l"></i><i class="dot l"></i>
+            </span>
+            <span class="score">近 10 场 3 胜</span>
+          </div>
+        </article>
+
+        <article class="pod p3">
+          <div class="pod-top"><span class="medal">3</span><span class="pod-tag">效率</span></div>
+          <div class="pod-person">
+            <span class="av lg" style="--av-h: 32"><i>s</i></span>
+            <div>
+              <p class="pod-name">SWZ丶sault<span class="ptag">#24056</span></p>
+              <p class="pod-meta">42 场 · 22 胜 20 负</p>
+            </div>
+          </div>
+          <p class="pod-rate">52.4<span>%</span></p>
+          <div class="bar"><i style="width: 52.4%"></i></div>
+          <div class="pod-foot">
+            <span class="dots" title="左为最近一局">
+              <i class="dot l"></i><i class="dot l"></i><i class="dot w"></i><i class="dot w"></i><i class="dot l"></i>
+              <i class="dot w"></i><i class="dot l"></i><i class="dot w"></i><i class="dot w"></i><i class="dot l"></i>
+            </span>
+            <span class="score">近 10 场 5 胜</span>
+          </div>
+        </article>
+      </div>
+
+      <div class="panel board">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 56px">#</th>
+              <th>玩家</th>
+              <th style="width: 76px">场次</th>
+              <th style="width: 120px">胜 / 负</th>
+              <th style="width: 220px">胜率</th>
+              <th style="width: 90px">评分</th>
+              <th style="width: 176px">近 10 场（左新）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="c-rank"><span class="rank">4</span></td>
+              <td class="c-name"><span class="pcell"><span class="av sm" style="--av-h: 18"><i>邢</i></span><span class="pname">SWZ丶邢道荣<span class="ptag">#20951</span></span></span></td>
+              <td class="c-games num">75</td>
+              <td class="c-wl num">38 — 37</td>
+              <td class="c-rate"><div class="rate-cell"><span class="pct">50.7%</span><span class="bar"><i style="width: 50.7%"></i></span></div></td>
+              <td class="c-score num">5.3</td>
+              <td class="c-dots"><div class="dots"><i class="dot l"></i><i class="dot l"></i><i class="dot w"></i><i class="dot w"></i><i class="dot l"></i><i class="dot w"></i><i class="dot l"></i><i class="dot l"></i><i class="dot l"></i><i class="dot w"></i></div></td>
+            </tr>
+            <tr>
+              <td class="c-rank"><span class="rank">5</span></td>
+              <td class="c-name"><span class="pcell"><span class="av sm" style="--av-h: 196"><i>c</i></span><span class="pname">SWZ丶chilli<span class="ptag">#56681</span></span></span></td>
+              <td class="c-games num">87</td>
+              <td class="c-wl num">44 — 43</td>
+              <td class="c-rate"><div class="rate-cell"><span class="pct">50.6%</span><span class="bar"><i style="width: 50.6%"></i></span></div></td>
+              <td class="c-score num">8.5</td>
+              <td class="c-dots"><div class="dots"><i class="dot l"></i><i class="dot l"></i><i class="dot w"></i><i class="dot w"></i><i class="dot l"></i><i class="dot l"></i><i class="dot w"></i><i class="dot l"></i><i class="dot l"></i><i class="dot l"></i></div></td>
+            </tr>
+            <tr>
+              <td class="c-rank"><span class="rank">6</span></td>
+              <td class="c-name"><span class="pcell"><span class="av sm" style="--av-h: 148"><i>m</i></span><span class="pname">SWZ丶ming<span class="ptag">#15511</span></span></span></td>
+              <td class="c-games num">54</td>
+              <td class="c-wl num">26 — 28</td>
+              <td class="c-rate"><div class="rate-cell"><span class="pct">48.1%</span><span class="bar"><i style="width: 48.1%"></i></span></div></td>
+              <td class="c-score num">6.4</td>
+              <td class="c-dots"><div class="dots"><i class="dot l"></i><i class="dot l"></i><i class="dot w"></i><i class="dot l"></i><i class="dot l"></i><i class="dot l"></i><i class="dot w"></i><i class="dot w"></i><i class="dot l"></i><i class="dot l"></i></div></td>
+            </tr>
+            <tr>
+              <td class="c-rank"><span class="rank">7</span></td>
+              <td class="c-name"><span class="pcell"><span class="av sm" style="--av-h: 106"><i>j</i></span><span class="pname">SWZ丶juice<span class="ptag">#22214</span></span></span></td>
+              <td class="c-games num">19</td>
+              <td class="c-wl num">8 — 11</td>
+              <td class="c-rate"><div class="rate-cell"><span class="pct">42.1%</span><span class="bar"><i style="width: 42.1%"></i></span></div></td>
+              <td class="c-score num">5.3</td>
+              <td class="c-dots"><div class="dots"><i class="dot l"></i><i class="dot l"></i><i class="dot l"></i><i class="dot w"></i><i class="dot w"></i><i class="dot l"></i><i class="dot w"></i><i class="dot w"></i><i class="dot w"></i><i class="dot l"></i></div></td>
+            </tr>
+            <tr>
+              <td class="c-rank"><span class="rank">8</span></td>
+              <td class="c-name"><span class="pcell"><span class="av sm" style="--av-h: 336"><i>别</i></span><span class="pname">别说话我也怕<span class="ptag">#46356</span></span></span></td>
+              <td class="c-games num">3</td>
+              <td class="c-wl num">0 — 3</td>
+              <td class="c-rate"><div class="rate-cell"><span class="pct">0.0%</span><span class="bar"><i style="width: 0%"></i></span></div></td>
+              <td class="c-score num">6.7</td>
+              <td class="c-dots"><div class="dots"><i class="dot l"></i><i class="dot l"></i><i class="dot l"></i></div></td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="board-foot">
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M8 2l6 10H2z"/></svg>
+          另有 1 人本季未登场：人未老心已老（0 场）· 场次 &lt; 7 的玩家不参与锐评
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 03 锐评 ========== -->
+  <section class="sec" id="critique">
+    <div class="sec-head">
+      <div class="sec-title">
+        <span class="idx">03</span>
+        <h2>锐评</h2>
+        <span class="sec-sub">GLM-4.7-flash · 7 人 · 最后生成 12-15 19:00 · 场次不足 7 场不评</span>
+      </div>
+      <button class="sec-toggle" type="button" data-fold="critique" aria-expanded="true">
+        <span class="sec-meta">7 人</span><span class="chev"></span>
+      </button>
+    </div>
+    <div class="sec-body">
+      <div class="crit-grid">
+        <article class="crit">
+          <div class="crit-head">
+            <div>
+              <p class="crit-name">SWZ丶Wind#43621</p>
+              <p class="crit-meta">71 场 · 53.5% 胜率 · 基于 67 场 · 12-15 18:59</p>
+            </div>
+            <span class="badge gold">GLM 锐评</span>
+          </div>
+          <p class="crit-summary">上单稳健但中期易崩盘，中单英雄池不稳定。</p>
+          <details class="crit-more">
+            <summary>待改进 4 · 优点 4 · 建议 4<span class="chev"></span></summary>
+            <div class="crit-cols">
+              <div class="crit-block weakness">
+                <h4>待改进</h4>
+                <ul>
+                  <li>10 到 20 分钟死亡 1.91 次</li>
+                  <li>15 分钟经济差落后 1129 金币</li>
+                  <li>中单胜率 0.481，铁铠冥魂胜率 0.25</li>
+                  <li>参团率 0.278，队内排名倒数第 2</li>
+                </ul>
+              </div>
+              <div class="crit-block strength">
+                <h4>优点</h4>
+                <ul>
+                  <li>上单胜率 0.575，冰霜女巫胜率 0.857</li>
+                  <li>分均视野 0.49，视野排名队内第 1</li>
+                  <li>最近 10 场胜率 0.3</li>
+                  <li>10 分钟补刀 61.4，分均补刀 6.21</li>
+                </ul>
+              </div>
+              <div class="crit-block advice">
+                <h4>建议</h4>
+                <ul>
+                  <li>上单需在 10–20 分钟死亡高峰期减少无意义游走</li>
+                  <li>提升 15 分钟时的参团率，避免经济落后扩大</li>
+                  <li>中单需稳定英雄池，避免铁铠冥魂胜率 0.25</li>
+                  <li>加强分均视野，提升对地图的掌控力</li>
+                </ul>
+              </div>
+            </div>
+            <p class="crit-ev">数据依据：10 到 20 分钟死亡 1.91 次；15 分钟经济差落后 1129 金币；中单胜率 0.481，铁铠冥魂胜率 0.25；参团率 0.278，队内排名倒数第 2；分均视野 0.49，视野排名队内第 1</p>
+          </details>
+        </article>
+
+        <article class="crit">
+          <div class="crit-head">
+            <div>
+              <p class="crit-name">SWZ丶sugar#42163</p>
+              <p class="crit-meta">84 场 · 52.4% 胜率 · 基于 80 场 · 12-15 18:59</p>
+            </div>
+            <span class="badge gold">GLM 锐评</span>
+          </div>
+          <p class="crit-summary">打野稳健但近期状态下滑，ADC 视野与对线均需提升。</p>
+          <details class="crit-more">
+            <summary>待改进 3 · 优点 3 · 建议 3<span class="chev"></span></summary>
+            <div class="crit-cols">
+              <div class="crit-block weakness">
+                <h4>待改进</h4>
+                <ul>
+                  <li>最近 10 场胜率 0.3，近期状态显著下滑</li>
+                  <li>ADC 分均视野 0.6，远低于打野 0.85</li>
+                  <li>ADC 10 分对位 −1.0k，前期压制力不足</li>
+                </ul>
+              </div>
+              <div class="crit-block strength">
+                <h4>优点</h4>
+                <ul>
+                  <li>打野主玩胜率 0.571，位置表现稳定</li>
+                  <li>15 分钟经济差领先 690 金币，中后期滚雪球能力强</li>
+                  <li>整体分均视野 0.84，视野意识优于 ADC</li>
+                </ul>
+              </div>
+              <div class="crit-block advice">
+                <h4>建议</h4>
+                <ul>
+                  <li>ADC 需提升分均视野至 1.0 以上，避免无视野参团</li>
+                  <li>打野应优化 10–20 分钟节奏，减少无意义死亡</li>
+                  <li>ADC 需加强前期控图，缩小 10 分钟经济差</li>
+                </ul>
+              </div>
+            </div>
+            <p class="crit-ev">数据依据：最近 10 场胜率 0.3；15 分钟经济差领先 690 金币；ADC 视野 0.6/分；ADC 10 分对位 −1.0k；打野 10–20 分钟死亡 2.21 次</p>
+          </details>
+        </article>
+
+        <article class="crit">
+          <div class="crit-head">
+            <div>
+              <p class="crit-name">SWZ丶chilli#56681</p>
+              <p class="crit-meta">87 场 · 50.6% 胜率 · 基于 83 场 · 12-15 19:00</p>
+            </div>
+            <span class="badge gold">GLM 锐评</span>
+          </div>
+          <p class="crit-summary">ADC 胜率接近五五开，打野胜率极低，辅助表现波动。</p>
+          <details class="crit-more">
+            <summary>待改进 4 · 优点 3 · 建议 4<span class="chev"></span></summary>
+            <div class="crit-cols">
+              <div class="crit-block weakness">
+                <h4>待改进</h4>
+                <ul>
+                  <li>打野位置胜率 0.143，样本虽少但表现极差</li>
+                  <li>10 到 20 分钟死亡 2.3 次，中期容易脱节</li>
+                  <li>ADC 战争女神胜率 0，英雄熟练度不足</li>
+                  <li>辅助镕铁少女胜率 0，英雄熟练度不足</li>
+                </ul>
+              </div>
+              <div class="crit-block strength">
+                <h4>优点</h4>
+                <ul>
+                  <li>ADC 不破之誓胜率 0.714，英雄熟练度高</li>
+                  <li>ADC 麦林炮手胜率 0.75，英雄熟练度高</li>
+                  <li>10 分钟经济领先 220 金币，对线期发育优势明显</li>
+                </ul>
+              </div>
+              <div class="crit-block advice">
+                <h4>建议</h4>
+                <ul>
+                  <li>打野位需大幅降低出场率或提升熟练度</li>
+                  <li>中期团战需注意站位，减少 10–20 分钟死亡</li>
+                  <li>ADC 位需提升战争女神等英雄的胜率</li>
+                </ul>
+              </div>
+            </div>
+            <p class="crit-ev">数据依据：打野胜率 0.143，场次 7；10 到 20 分钟死亡 2.3 次；ADC 战争女神胜率 0，场次 1；辅助镕铁少女胜率 0，场次 1</p>
+          </details>
+        </article>
+
+        <article class="crit">
+          <div class="crit-head">
+            <div>
+              <p class="crit-name">SWZ丶ming#15511</p>
+              <p class="crit-meta">54 场 · 48.1% 胜率 · 基于 41 场 · 12-10 23:12 <span class="crit-pending">另有 13 场待分析</span></p>
+            </div>
+            <span class="badge gold">GLM 锐评</span>
+          </div>
+          <p class="crit-summary">打野胜率高但上单极差，中单对线落后。</p>
+          <details class="crit-more" open>
+            <summary>待改进 4 · 优点 4 · 建议 4<span class="chev"></span></summary>
+            <div class="crit-cols">
+              <div class="crit-block weakness">
+                <h4>待改进</h4>
+                <ul>
+                  <li>上单胜率 0.375，纳祖芒荣耀 10 分 −2.5k</li>
+                  <li>中单 10 分经济差 −0.6k，流光镜影 1/5/2</li>
+                  <li>辅助弗雷尔卓德之心 0/9/13</li>
+                  <li>死亡分布 10–20 分钟占比 51.6%</li>
+                </ul>
+              </div>
+              <div class="crit-block strength">
+                <h4>优点</h4>
+                <ul>
+                  <li>打野胜率 0.667，百裂冥犬 / 虚空掠夺者胜率 1</li>
+                  <li>参团率 0.475，分均视野 1.31</li>
+                  <li>辅助分均视野 2.6，参团率 68% 以上</li>
+                  <li>中单流光镜影 10/2/10，伤害 24%、参团 57%</li>
+                </ul>
+              </div>
+              <div class="crit-block advice">
+                <h4>建议</h4>
+                <ul>
+                  <li>主玩打野，减少上单场次</li>
+                  <li>中单对线期需提升经济获取能力</li>
+                  <li>死亡集中在 10–20 分钟，需注意中期节奏</li>
+                </ul>
+              </div>
+            </div>
+            <p class="crit-ev">数据依据：上单胜率 0.375，纳祖芒荣耀 10 分 −2.5k；中单 10 分经济差 −0.6k；辅助弗雷尔卓德之心 0/9/13；死亡分布 10–20 分钟占比 51.6%</p>
+          </details>
+        </article>
+      </div>
+      <div class="more-row">
+        <button class="btn btn-secondary" type="button">展开其余 3 人（sault · 邢道荣 · juice）</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 04 复盘 ========== -->
+  <section class="sec" id="review">
+    <div class="sec-head">
+      <div class="sec-title">
+        <span class="idx">04</span>
+        <h2>对局复盘</h2>
+        <span class="badge lose">负</span>
+        <span class="sec-sub">12-13 20:46 · 33:54 · 经济差 −6.6k · 击杀 31 : 44</span>
+      </div>
+      <div class="sec-ctl">
+        <button class="btn btn-ghost icon" type="button" aria-label="上一局">‹</button>
+        <button class="btn btn-ghost icon" type="button" aria-label="下一局">›</button>
+        <label class="sel">
+          <select id="matchSelect" aria-label="选择要复盘的对局">
+            <option>12-13 20:46 · 负 · 33:54 · 5 人</option>
+            <option>12-14 20:49 · 负 · 24:54 · 5 人</option>
+            <option>12-16 20:22 · 胜 · 30:35 · 5 人</option>
+          </select>
+          <span class="chev"></span>
+        </label>
+        <button class="sec-toggle" type="button" data-fold="review" aria-expanded="true">
+          <span class="sec-meta">87 场可选</span><span class="chev"></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="sec-body">
+      <!-- 4.1 经济差曲线 -->
+      <div class="panel chart-panel">
+        <div class="chart-head">
+          <p class="k">团队经济差 · 我方 − 对方</p>
+          <div class="legend">
+            <span><i style="background: var(--c-400)"></i>我方领先</span>
+            <span><i style="background: var(--r-400)"></i>对方领先</span>
+            <span><i style="background: var(--g-400)"></i>抢龙时刻</span>
+            <span><i style="background: var(--p-400)"></i>史诗野怪</span>
+            <span>事件轨：击杀 / 野怪 / 推塔</span>
+          </div>
+        </div>
+        <div class="chart" id="chart">
+          <div class="tip" id="tip" role="status" aria-live="off"></div>
+        </div>
+        <p class="chart-hint">0 轴居中 · 上为我方、下为对方 · 悬停或长按查看该分钟经济差与事件</p>
+      </div>
+
+      <!-- 4.2 2×2 统计 + 抢龙高光 -->
+      <div class="grid-2">
+        <div class="stat4">
+          <div class="stat">
+            <p class="k">最终经济差</p>
+            <p class="v l num">−6.6k</p>
+            <p class="s">33:54 结算</p>
+          </div>
+          <div class="stat">
+            <p class="k">最大领先</p>
+            <p class="v w num">+2.3k</p>
+            <p class="s">15:00 中路团战</p>
+          </div>
+          <div class="stat">
+            <p class="k">最大落后</p>
+            <p class="v l num">−6.6k</p>
+            <p class="s">33:55 终局</p>
+          </div>
+          <div class="stat">
+            <p class="k">击杀比</p>
+            <p class="v num">31 : 44</p>
+            <p class="s">我方 31 · 对方 44</p>
+          </div>
+        </div>
+
+        <div class="steal">
+          <span class="steal-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M12 2.5 20.5 9 12 21.5 3.5 9z"/>
+              <path d="M12 7.5 16 9.6 12 16.5 8 9.6z" fill="currentColor" stroke="none" opacity=".55"/>
+            </svg>
+          </span>
+          <div class="steal-txt">
+            <p class="k">高光 · 抢龙</p>
+            <p class="steal-title">抢下大龙</p>
+            <p class="steal-meta">SWZ丶sugar#42163 · 傲之追猎者 · 敌方 3 人参与争夺</p>
+          </div>
+          <p class="steal-time num">25:32<small>落后 2.4k 时抢下</small></p>
+        </div>
+      </div>
+
+      <!-- 4.3 双方阵容 -->
+      <div class="panel lineups">
+        <div class="lu">
+          <div>
+            <p class="lu-col-head ours">我方 <b>5 人</b></p>
+            <div class="lu-row">
+              <span class="av ours" style="--av-h: 154"><i>铁</i><img src="https://cdn.communitydragon.org/latest/champion/82/square" alt="" loading="lazy" onerror="this.remove()"></span>
+              <span class="lu-pos">上单</span>
+              <span class="lu-main"><span class="lu-champ">铁铠冥魂</span><span class="lu-name">SWZ丶Wind#43621</span></span>
+              <span class="lu-rank" title="白银 IV 6分">白银 IV</span>
+              <span class="lu-kda">3/6/3</span>
+            </div>
+            <div class="lu-row">
+              <span class="av ours" style="--av-h: 359"><i>傲</i><img src="https://cdn.communitydragon.org/latest/champion/107/square" alt="" loading="lazy" onerror="this.remove()"></span>
+              <span class="lu-pos">打野</span>
+              <span class="lu-main"><span class="lu-champ">傲之追猎者</span><span class="lu-name">SWZ丶sugar#42163</span></span>
+              <span class="lu-rank" title="翡翠 III 43分">翡翠 III</span>
+              <span class="lu-kda">8/10/7</span>
+            </div>
+            <div class="lu-row">
+              <span class="av ours" style="--av-h: 49"><i>疾</i><img src="https://cdn.communitydragon.org/latest/champion/157/square" alt="" loading="lazy" onerror="this.remove()"></span>
+              <span class="lu-pos">中单</span>
+              <span class="lu-main"><span class="lu-champ">疾风剑豪</span><span class="lu-name">SWZ丶邢道荣#20951</span></span>
+              <span class="lu-rank" title="白银 III 71分">白银 III</span>
+              <span class="lu-kda">8/6/9</span>
+            </div>
+            <div class="lu-row">
+              <span class="av ours" style="--av-h: 83"><i>荣</i><img src="https://cdn.communitydragon.org/latest/champion/119/square" alt="" loading="lazy" onerror="this.remove()"></span>
+              <span class="lu-pos">ADC</span>
+              <span class="lu-main"><span class="lu-champ">荣耀行刑官</span><span class="lu-name">SWZ丶chilli#56681</span></span>
+              <span class="lu-rank" title="铂金 II 22分">铂金 II</span>
+              <span class="lu-kda">6/10/11</span>
+            </div>
+            <div class="lu-row">
+              <span class="av ours" style="--av-h: 80"><i>不</i><img src="https://cdn.communitydragon.org/latest/champion/80/square" alt="" loading="lazy" onerror="this.remove()"></span>
+              <span class="lu-pos">辅助</span>
+              <span class="lu-main"><span class="lu-champ">不屈之枪</span><span class="lu-name">SWZ丶ming#15511</span></span>
+              <span class="lu-rank" title="黄金 IV 81分">黄金 IV</span>
+              <span class="lu-kda">6/12/13</span>
+            </div>
+          </div>
+
+          <div class="vs" aria-hidden="true">
+            <span class="vs-line"></span>
+            <span class="vs-badge">VS</span>
+            <span class="vs-line"></span>
+          </div>
+
+          <div>
+            <p class="lu-col-head enemy">对方 <b>5 人</b></p>
+            <div class="lu-row">
+              <span class="av enemy" style="--av-h: 122"><i>暗</i><img src="https://cdn.communitydragon.org/latest/champion/266/square" alt="" loading="lazy" onerror="this.remove()"></span>
+              <span class="lu-pos">上单</span>
+              <span class="lu-main"><span class="lu-champ">暗裔剑魔</span><span class="lu-name">许个愿#86239</span></span>
+              <span class="lu-rank" title="翡翠 II 80分">翡翠 II</span>
+              <span class="lu-kda">8/6/10</span>
+            </div>
+            <div class="lu-row">
+              <span class="av enemy" style="--av-h: 343"><i>祖</i><img src="https://cdn.communitydragon.org/latest/champion/19/square" alt="" loading="lazy" onerror="this.remove()"></span>
+              <span class="lu-pos">打野</span>
+              <span class="lu-main"><span class="lu-champ">祖安怒兽</span><span class="lu-name">明月曾经照双人#47384</span></span>
+              <span class="lu-rank" title="黄金 IV 18分">黄金 IV</span>
+              <span class="lu-kda">9/7/12</span>
+            </div>
+            <div class="lu-row">
+              <span class="av enemy" style="--av-h: 184"><i>奥</i><img src="https://cdn.communitydragon.org/latest/champion/112/square" alt="" loading="lazy" onerror="this.remove()"></span>
+              <span class="lu-pos">中单</span>
+              <span class="lu-main"><span class="lu-champ">奥术先驱</span><span class="lu-name">肉系小绵羊#18520</span></span>
+              <span class="lu-rank" title="白银 II 7分">白银 II</span>
+              <span class="lu-kda">5/7/13</span>
+            </div>
+            <div class="lu-row">
+              <span class="av enemy" style="--av-h: 319"><i>暗</i><img src="https://cdn.communitydragon.org/latest/champion/67/square" alt="" loading="lazy" onerror="this.remove()"></span>
+              <span class="lu-pos">ADC</span>
+              <span class="lu-main"><span class="lu-champ">暗夜猎手</span><span class="lu-name">蹲在糞坑玩蛆#54983</span></span>
+              <span class="lu-rank" title="翡翠 III 27分">翡翠 III</span>
+              <span class="lu-kda">19/5/8</span>
+            </div>
+            <div class="lu-row">
+              <span class="av enemy" style="--av-h: 69"><i>纳</i><img src="https://cdn.communitydragon.org/latest/champion/897/square" alt="" loading="lazy" onerror="this.remove()"></span>
+              <span class="lu-pos">辅助</span>
+              <span class="lu-main"><span class="lu-champ">纳祖芒荣耀</span><span class="lu-name">肉系大脑虎#20898</span></span>
+              <span class="lu-rank" title="铂金 III 24分">铂金 III</span>
+              <span class="lu-kda">3/6/19</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4.4 每人经济 / 补刀热力 -->
+      <div class="panel heat">
+        <table>
+          <thead>
+            <tr><th>我方 · 经济 / 补刀</th><th>10′</th><th>15′</th><th>20′</th><th>25′</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="who"><span class="av sm ours" style="--av-h: 359"><i>傲</i><img src="https://cdn.communitydragon.org/latest/champion/107/square" alt="" loading="lazy" onerror="this.remove()"></span><span>傲之追猎者</span></span></td>
+              <td><span class="hcell" style="--v: .63"><b>3.5k</b><small>68</small></span></td>
+              <td><span class="hcell" style="--v: .89"><b>6.9k</b><small>111</small></span></td>
+              <td><span class="hcell" style="--v: .93"><b>9.7k</b><small>150</small></span></td>
+              <td><span class="hcell" style="--v: .96"><b>11.8k</b><small>178</small></span></td>
+            </tr>
+            <tr>
+              <td><span class="who"><span class="av sm ours" style="--av-h: 83"><i>荣</i><img src="https://cdn.communitydragon.org/latest/champion/119/square" alt="" loading="lazy" onerror="this.remove()"></span><span>荣耀行刑官</span></span></td>
+              <td><span class="hcell" style="--v: 1"><b>4.3k</b><small>87</small></span></td>
+              <td><span class="hcell" style="--v: 1"><b>7.3k</b><small>136</small></span></td>
+              <td><span class="hcell" style="--v: 1"><b>10.1k</b><small>180</small></span></td>
+              <td><span class="hcell" style="--v: .94"><b>11.7k</b><small>200</small></span></td>
+            </tr>
+            <tr>
+              <td><span class="who"><span class="av sm ours" style="--av-h: 49"><i>疾</i><img src="https://cdn.communitydragon.org/latest/champion/157/square" alt="" loading="lazy" onerror="this.remove()"></span><span>疾风剑豪</span></span></td>
+              <td><span class="hcell" style="--v: .35"><b>2.7k</b><small>54</small></span></td>
+              <td><span class="hcell" style="--v: .35"><b>4.9k</b><small>92</small></span></td>
+              <td><span class="hcell" style="--v: .67"><b>8.3k</b><small>137</small></span></td>
+              <td><span class="hcell" style="--v: 1"><b>12.0k</b><small>180</small></span></td>
+            </tr>
+            <tr>
+              <td><span class="who"><span class="av sm ours" style="--av-h: 154"><i>铁</i><img src="https://cdn.communitydragon.org/latest/champion/82/square" alt="" loading="lazy" onerror="this.remove()"></span><span>铁铠冥魂</span></span></td>
+              <td><span class="hcell" style="--v: .24"><b>2.7k</b><small>39</small></span></td>
+              <td><span class="hcell" style="--v: .2"><b>4.3k</b><small>71</small></span></td>
+              <td><span class="hcell" style="--v: .2"><b>5.9k</b><small>101</small></span></td>
+              <td><span class="hcell" style="--v: .2"><b>7.2k</b><small>121</small></span></td>
+            </tr>
+            <tr>
+              <td><span class="who"><span class="av sm ours" style="--av-h: 80"><i>不</i><img src="https://cdn.communitydragon.org/latest/champion/80/square" alt="" loading="lazy" onerror="this.remove()"></span><span>不屈之枪</span></span></td>
+              <td><span class="hcell" style="--v: .37"><b>3.0k</b><small>14</small></span></td>
+              <td><span class="hcell" style="--v: .32"><b>4.8k</b><small>21</small></span></td>
+              <td><span class="hcell" style="--v: .31"><b>6.5k</b><small>25</small></span></td>
+              <td><span class="hcell" style="--v: .36"><b>8.1k</b><small>26</small></span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 4.5 关键事件时间轴 -->
+      <div class="panel events">
+        <div class="ev-group">
+          <p class="ev-gh">0 — 5 分钟</p>
+          <div class="ev-row enemy">
+            <span class="ev-t">02:13</span>
+            <span class="ev-ico"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></span>
+            <span class="ev-d"><b>纳祖芒荣耀</b> 击杀 <b>不屈之枪</b><em>（助攻：暗夜猎手）</em></span>
+          </div>
+          <div class="ev-row ours">
+            <span class="ev-t">03:21</span>
+            <span class="ev-ico"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></span>
+            <span class="ev-d"><b>傲之追猎者</b> 击杀 <b>祖安怒兽</b><em>（助攻：不屈之枪）</em></span>
+          </div>
+        </div>
+        <div class="ev-group">
+          <p class="ev-gh">5 — 10 分钟</p>
+          <div class="ev-row enemy">
+            <span class="ev-t">08:26</span>
+            <span class="ev-ico"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 1.5 15 8l-7 6.5L1 8z"/></svg></span>
+            <span class="ev-d"><b>祖安怒兽</b> 拿下 <b>虚空巢虫</b></span>
+          </div>
+          <div class="ev-row enemy">
+            <span class="ev-t">11:25</span>
+            <span class="ev-ico"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 1.5 15 8l-7 6.5L1 8z"/></svg></span>
+            <span class="ev-d"><b>祖安怒兽</b> 拿下 <b>风龙</b></span>
+          </div>
+        </div>
+        <div class="ev-group">
+          <p class="ev-gh">15 — 20 分钟</p>
+          <div class="ev-row ours">
+            <span class="ev-t">16:55</span>
+            <span class="ev-ico"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 1.5 15 8l-7 6.5L1 8z"/></svg></span>
+            <span class="ev-d"><b>傲之追猎者</b> 拿下 <b>峡谷先锋</b><u>（团战争夺）</u></span>
+          </div>
+          <div class="ev-row enemy">
+            <span class="ev-t">19:59</span>
+            <span class="ev-ico"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 1.5 15 14H1z"/></svg></span>
+            <span class="ev-d">我方下路二塔被摧毁<em>（奥术先驱 推）</em></span>
+          </div>
+        </div>
+        <div class="ev-group">
+          <p class="ev-gh">25 — 30 分钟</p>
+          <div class="ev-row gold">
+            <span class="ev-t">25:32</span>
+            <span class="ev-ico"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 1.5 15 8l-7 6.5L1 8z"/><path d="M8 5 11 8l-3 3-3-3z" fill="currentColor" stroke="none" opacity=".6"/></svg></span>
+            <span class="ev-d"><b>傲之追猎者</b> <u>抢下大龙</u><em>（敌方 3 人参与争夺）</em></span>
+          </div>
+          <div class="ev-row enemy">
+            <span class="ev-t">25:34</span>
+            <span class="ev-ico"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></span>
+            <span class="ev-d"><b>暗夜猎手</b> 击杀 <b>傲之追猎者</b><em>（助攻：暗裔剑魔、纳祖芒荣耀）</em></span>
+          </div>
+        </div>
+        <div class="events-more">
+          <button class="btn btn-secondary" type="button">展开全部 100 条事件</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 05 对局明细 ========== -->
+  <section class="sec" id="matches">
+    <div class="sec-head">
+      <div class="sec-title">
+        <span class="idx">05</span>
+        <h2>对局明细</h2>
+        <span class="sec-sub">按时间倒序 · 日期分组 · 默认显示最近 20 场</span>
+      </div>
+      <button class="sec-toggle" type="button" data-fold="matches" aria-expanded="true">
+        <span class="sec-meta">87 场 · 44 胜 43 负</span><span class="chev"></span>
+      </button>
+    </div>
+    <div class="sec-body">
+      <div class="panel matches">
+        <div class="mg-head">12-16 周三 <b>4 场</b> <b>2 胜</b> <span class="sp">胜率 50.0%</span></div>
+        <div class="mrow lose">
+          <span class="band"></span><span class="mt">22:04</span>
+          <span class="res"><span class="badge lose">负</span></span>
+          <span class="lu-txt" title="SWZ丶Wind#43621、SWZ丶sugar#42163、SWZ丶chilli#56681、SWZ丶sault#24056、SWZ丶邢道荣#20951">SWZ丶Wind#43621、SWZ丶sugar#42163、SWZ丶chilli#56681、SWZ丶sault#24056、SWZ丶邢道荣#20951</span>
+          <span class="dur">38:07</span>
+        </div>
+        <div class="mrow lose">
+          <span class="band"></span><span class="mt">21:35</span>
+          <span class="res"><span class="badge lose">负</span></span>
+          <span class="lu-txt" title="SWZ丶Wind#43621、SWZ丶sugar#42163、SWZ丶chilli#56681、SWZ丶sault#24056、SWZ丶邢道荣#20951">SWZ丶Wind#43621、SWZ丶sugar#42163、SWZ丶chilli#56681、SWZ丶sault#24056、SWZ丶邢道荣#20951</span>
+          <span class="dur">25:04</span>
+        </div>
+        <div class="mrow">
+          <span class="band"></span><span class="mt">20:56</span>
+          <span class="res"><span class="badge win">胜</span></span>
+          <span class="lu-txt" title="SWZ丶Wind#43621、SWZ丶sugar#42163、SWZ丶chilli#56681、SWZ丶sault#24056、SWZ丶邢道荣#20951">SWZ丶Wind#43621、SWZ丶sugar#42163、SWZ丶chilli#56681、SWZ丶sault#24056、SWZ丶邢道荣#20951</span>
+          <span class="dur">34:24</span>
+        </div>
+        <div class="mrow">
+          <span class="band"></span><span class="mt">20:22</span>
+          <span class="res"><span class="badge win">胜</span></span>
+          <span class="lu-txt" title="SWZ丶Wind#43621、SWZ丶sugar#42163、SWZ丶chilli#56681、SWZ丶sault#24056、SWZ丶邢道荣#20951">SWZ丶Wind#43621、SWZ丶sugar#42163、SWZ丶chilli#56681、SWZ丶sault#24056、SWZ丶邢道荣#20951</span>
+          <span class="dur">30:35</span>
+        </div>
+
+        <div class="mg-head">12-14 周一 <b>1 场</b> <b>0 胜</b> <span class="sp">胜率 0.0%</span></div>
+        <div class="mrow lose">
+          <span class="band"></span><span class="mt">20:49</span>
+          <span class="res"><span class="badge lose">负</span></span>
+          <span class="lu-txt" title="SWZ丶ming#15511、SWZ丶chilli#56681、SWZ丶Wind#43621、SWZ丶sugar#42163、SWZ丶sault#24056">SWZ丶ming#15511、SWZ丶chilli#56681、SWZ丶Wind#43621、SWZ丶sugar#42163、SWZ丶sault#24056</span>
+          <span class="dur">24:54</span>
+        </div>
+
+        <div class="mg-head">12-13 周日 <b>4 场</b> <b>1 胜</b> <span class="sp">胜率 25.0%</span></div>
+        <div class="mrow lose">
+          <span class="band"></span><span class="mt">21:59</span>
+          <span class="res"><span class="badge lose">负</span></span>
+          <span class="lu-txt" title="SWZ丶Wind#43621、SWZ丶sugar#42163、SWZ丶邢道荣#20951、SWZ丶chilli#56681、SWZ丶ming#15511">SWZ丶Wind#43621、SWZ丶sugar#42163、SWZ丶邢道荣#20951、SWZ丶chilli#56681、SWZ丶ming#15511</span>
+          <span class="dur">27:21</span>
+        </div>
+        <div class="mrow">
+          <span class="band"></span><span class="mt">21:24</span>
+          <span class="res"><span class="badge win">胜</span></span>
+          <span class="lu-txt" title="SWZ丶Wind#43621、SWZ丶sugar#42163、SWZ丶邢道荣#20951、SWZ丶chilli#56681、SWZ丶ming#15511">SWZ丶Wind#43621、SWZ丶sugar#42163、SWZ丶邢道荣#20951、SWZ丶chilli#56681、SWZ丶ming#15511</span>
+          <span class="dur">31:21</span>
+        </div>
+        <div class="mrow lose">
+          <span class="band"></span><span class="mt">20:46</span>
+          <span class="res"><span class="badge lose">负</span></span>
+          <span class="lu-txt" title="SWZ丶Wind#43621、SWZ丶sugar#42163、SWZ丶邢道荣#20951、SWZ丶chilli#56681、SWZ丶ming#15511">SWZ丶Wind#43621、SWZ丶sugar#42163、SWZ丶邢道荣#20951、SWZ丶chilli#56681、SWZ丶ming#15511</span>
+          <span class="dur">33:54</span>
+        </div>
+        <div class="mrow lose">
+          <span class="band"></span><span class="mt">20:26</span>
+          <span class="res"><span class="badge lose">负</span></span>
+          <span class="lu-txt" title="SWZ丶Wind#43621、SWZ丶sugar#42163、SWZ丶邢道荣#20951、SWZ丶chilli#56681、SWZ丶ming#15511">SWZ丶Wind#43621、SWZ丶sugar#42163、SWZ丶邢道荣#20951、SWZ丶chilli#56681、SWZ丶ming#15511</span>
+          <span class="dur">16:34</span>
+        </div>
+
+        <div class="mg-head">12-12 周六 <b>1 场</b> <b>0 胜</b> <span class="sp">胜率 0.0%</span></div>
+        <div class="mrow lose">
+          <span class="band"></span><span class="mt">22:48</span>
+          <span class="res"><span class="badge lose">负</span></span>
+          <span class="lu-txt" title="SWZ丶邢道荣#20951、SWZ丶sugar#42163、SWZ丶Wind#43621、SWZ丶chilli#56681、SWZ丶ming#15511">SWZ丶邢道荣#20951、SWZ丶sugar#42163、SWZ丶Wind#43621、SWZ丶chilli#56681、SWZ丶ming#15511</span>
+          <span class="dur">21:19</span>
+        </div>
+        <button class="load-more" type="button">显示更多 20 场（剩 77 场）</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 页尾口径 ========== -->
+  <details class="note" id="note">
+    <summary>统计口径与数据来源<span class="chev"></span></summary>
+    <div class="lines">
+      <p>统计口径：队列 = 灵活组排（queueId 440）；要求名单内恰好 5 人同队，不足 5 人的场次不计入；重开对局（时长 &lt; 5 分钟）已剔除；赛季起点 2026-01-01。</p>
+      <p>候选 34 场，重开剔除 1 场，不足 5 人剔除 6 场，详情获取失败 0 场。</p>
+      <p>平均评分 = 每局自算评分的均值（基准 5 分，按 KDA、伤害占比、参团率、视野、经济分速加减，满分 10）。</p>
+      <p>复盘数据来自客户端 timeline 接口：经济为团队 / 个人累计总金币，补刀含野怪；事件仅保留击杀、野怪、推塔三类；阵容段位取自客户端当前灵活组排段位（非对局当时快照）。</p>
+      <p>页面数据 = 部署时的全量快照 + Gist 上部署后新增的增量（要求增量基线与快照版本一致，否则只显示快照）。</p>
+      <p>注意：客户端接口每个账号只返回最近约 20 场，覆盖范围以上方时间范围为准。</p>
+    </div>
+  </details>
+
+  <!-- ========== 附录：状态与组件（非页面内容） ========== -->
+  <section class="appx">
+    <div class="appx-head">
+      <h3>附录 · 状态与组件</h3>
+      <span class="hint">供前端对照实现，正式页面不出现</span>
+    </div>
+
+    <div class="banner" role="status">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 1.5 15 14H1z"/><path d="M8 6v4M8 11.6v.4"/></svg>
+      增量与页面快照版本不一致，当前只显示部署快照（12-16 22:44 生成）
+      <button class="btn btn-secondary" type="button">刷新页面</button>
+    </div>
+
+    <div class="demo-grid">
+      <div class="demo">
+        <p class="dk">按钮 / 徽章 / 提示</p>
+        <div class="demo-row">
+          <button class="btn btn-primary" type="button">应用筛选</button>
+          <button class="btn btn-secondary" type="button">显示更多</button>
+          <button class="btn btn-ghost" type="button">取消</button>
+          <button class="btn btn-primary" type="button" disabled>已禁用</button>
+        </div>
+        <div class="demo-row">
+          <span class="badge win">胜</span>
+          <span class="badge lose">负</span>
+          <span class="badge gold">抢龙</span>
+          <span class="badge epic">史诗野怪</span>
+          <span class="badge mute">争夺</span>
+        </div>
+        <div class="demo-row">
+          <button class="btn btn-secondary" type="button" id="toastBtn">触发「增量合并成功」toast</button>
+        </div>
+      </div>
+
+      <div class="demo">
+        <p class="dk">加载骨架（增量拉取 &gt; 400ms 时）</p>
+        <div class="sk-line">
+          <div class="sk" style="width: 38%"></div>
+          <div class="sk" style="width: 62%"></div>
+          <div class="sk" style="width: 84%"></div>
+          <div class="sk" style="width: 100%; height: 88px"></div>
+        </div>
+      </div>
+
+      <div class="demo">
+        <p class="dk">本场缺少 timeline</p>
+        <div class="empty">
+          <svg viewBox="0 0 56 60" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+            <path d="M28 2 53 16v28L28 58 3 44V16z"/><path d="M17 30h22" stroke-dasharray="3 4"/>
+          </svg>
+          <h3>本场没有逐分钟数据</h3>
+          <p>该对局未取到 timeline（客户端限制），比分与经济差以上方对局明细为准。</p>
+        </div>
+      </div>
+
+      <div class="demo">
+        <p class="dk">全站无数据</p>
+        <div class="empty">
+          <svg viewBox="0 0 56 60" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+            <path d="M28 2 53 16v28L28 58 3 44V16z"/><path d="M20 30h16" stroke-dasharray="3 4"/>
+          </svg>
+          <h3>还没有战绩数据</h3>
+          <p>请先登录游戏客户端，运行 <code>node fetch.mjs</code> 生成 data.js，再刷新本页。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6.4"/><path d="M5.2 8.2l2 2 3.6-4"/></svg>
+  <span id="toastMsg">已合并部署后新增 3 场 · 共 90 场</span>
+</div>
+
+<button class="to-top" type="button" id="toTop" aria-label="返回顶部">
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg>
+</button>
+
+<script>
+/* ===== 视觉稿交互脚本（正式实现时按设计文档第 8 章改写） ===== */
+(function () {
+  'use strict';
+
+  /* ---------- 1. 折叠：状态存对象，重渲染后保留 ---------- */
+  var folded = { players: false, critique: false, review: false, matches: false };
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('.sec-toggle');
+    if (!btn) return;
+    var key = btn.dataset.fold;
+    folded[key] = !folded[key];
+    var sec = btn.closest('.sec');
+    sec.classList.toggle('is-folded', folded[key]);
+    btn.setAttribute('aria-expanded', String(!folded[key]));
+  });
+
+  /* ---------- 2. 粘性导航高亮 ---------- */
+  var secIds = ['hero', 'players', 'critique', 'review', 'matches'];
+  var links = Array.prototype.slice.call(document.querySelectorAll('.nav-links a'));
+  function syncNav() {
+    var y = window.scrollY + 140;
+    var current = secIds[0];
+    for (var i = 0; i < secIds.length; i++) {
+      var el = document.getElementById(secIds[i]);
+      if (el && el.offsetTop <= y) current = secIds[i];
+    }
+    if (window.scrollY < 200) current = 'hero';
+    links.forEach(function (a) {
+      a.classList.toggle('is-active', a.getAttribute('href') === '#' + current);
+    });
+  }
+
+  /* ---------- 3. 返回顶部 ---------- */
+  var toTop = document.getElementById('toTop');
+  toTop.addEventListener('click', function () {
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+  });
+
+  var ticking = false;
+  window.addEventListener('scroll', function () {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function () {
+      toTop.classList.toggle('on', window.scrollY > 640);
+      syncNav();
+      ticking = false;
+    });
+  }, { passive: true });
+
+  /* ---------- 4. Toast ---------- */
+  var toast = document.getElementById('toast');
+  var toastMsg = document.getElementById('toastMsg');
+  var toastTimer = null;
+  function showToast(msg) {
+    toastMsg.textContent = msg;
+    toast.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove('on'); }, 2600);
+  }
+  document.getElementById('toastBtn').addEventListener('click', function () {
+    showToast('已合并部署后新增 3 场 · 共 90 场');
+  });
+  document.querySelector('.load-more').addEventListener('click', function () {
+    showToast('已加载 20 场（视觉稿不重复示例数据）');
+  });
+
+  /* ---------- 5. 经济差曲线（真实数据：401231971587 · 12-13 20:46） ---------- */
+  var DUR = 2034;
+  var SERIES = [[0,0],[60,5],[120,-119],[180,-1041],[240,-1285],[300,-2011],[360,-2370],[420,-2274],[480,-1530],[540,-1422],[600,-1732],[660,-1077],[720,-774],[780,-804],[840,1430],[900,2294],[960,1121],[1020,1140],[1080,-461],[1140,69],[1200,464],[1260,905],[1320,1350],[1380,84],[1440,-1012],[1500,-2705],[1560,-3175],[1620,-3463],[1680,-4023],[1740,-4817],[1800,-653],[1861,563],[1921,-1194],[1981,-1613],[2035,-6571]];
+  var KILLS = [[133,1],[174,1],[195,1],[201,0],[202,1],[262,1],[289,1],[338,1],[440,1],[444,1],[445,0],[470,0],[476,0],[626,0],[671,0],[713,1],[719,1],[728,0],[802,0],[804,0],[816,0],[891,0],[898,0],[930,1],[935,1],[968,0],[970,1],[1018,1],[1023,1],[1041,1],[1076,0],[1158,1],[1170,0],[1181,0],[1188,1],[1194,0],[1197,0],[1309,0],[1321,1],[1328,1],[1328,1],[1328,1],[1372,0],[1375,0],[1400,1],[1412,1],[1465,1],[1470,0],[1481,1],[1483,0],[1487,1],[1491,1],[1493,1],[1534,1],[1536,0],[1537,1],[1659,1],[1670,1],[1760,0],[1774,1],[1775,0],[1787,0],[1792,0],[1800,0],[1835,1],[1837,0],[1842,1],[1843,0],[1867,1],[1875,1],[1995,1],[1996,1],[1998,1],[2016,1],[2022,1]];
+  var MONS = [[506,'HORDE',1,'n'],[516,'HORDE',1,'n'],[526,'HORDE',1,'n'],[685,'龙',1,'n'],[1015,'峡谷先锋',0,'tf'],[1065,'龙',1,'n'],[1389,'龙',1,'n'],[1532,'大龙',0,'steal'],[1711,'龙',1,'n'],[1917,'大龙',1,'c']];
+  var TOWS = [[983,0,0],[1056,1,0],[1060,1,0],[1130,0,0],[1163,1,0],[1199,1,0],[1229,0,0],[1346,0,0],[1356,1,1],[1695,1,0],[1818,0,0],[2010,1,0],[2022,1,1],[2026,1,1],[2031,1,0]];
+  var MAXV = 8000;
+  var chart = document.getElementById('chart');
+  var tip = document.getElementById('tip');
+  var uid = 0;
+
+  function cfg() {
+    var narrow = window.matchMedia('(max-width: 767px)').matches;
+    return narrow
+      ? { W: 390, H: 300, L: 34, R: 10, T: 16, B: 180, lanes: [202, 220, 238], labelY: 268, laneX: 4 }
+      : { W: 960, H: 372, L: 58, R: 22, T: 22, B: 232, lanes: [258, 282, 306], labelY: 344, laneX: 8 };
+  }
+
+  function renderChart() {
+    var c = cfg();
+    var zero = (c.T + c.B) / 2;
+    var plotH = (c.B - c.T) / 2;
+    var X = function (t) { return c.L + (t / DUR) * (c.W - c.L - c.R); };
+    var Y = function (v) { return zero - (v / MAXV) * plotH; };
+    var id = 'c' + (++uid);
+    var s = [];
+
+    s.push('<svg viewBox="0 0 ' + c.W + ' ' + c.H + '" role="img" aria-label="团队经济差曲线，最终落后 6.6k">');
+    s.push('<defs>');
+    s.push('<linearGradient id="gUp' + id + '" gradientUnits="userSpaceOnUse" x1="0" y1="' + c.T + '" x2="0" y2="' + zero + '">' +
+      '<stop offset="0" stop-color="#0AC8B9" stop-opacity=".04"/><stop offset="1" stop-color="#0AC8B9" stop-opacity=".30"/></linearGradient>');
+    s.push('<linearGradient id="gDown' + id + '" gradientUnits="userSpaceOnUse" x1="0" y1="' + zero + '" x2="0" y2="' + c.B + '">' +
+      '<stop offset="0" stop-color="#E84057" stop-opacity=".30"/><stop offset="1" stop-color="#E84057" stop-opacity=".03"/></linearGradient>');
+    s.push('<clipPath id="clipUp' + id + '"><rect x="' + c.L + '" y="' + c.T + '" width="' + (c.W - c.L - c.R) + '" height="' + (zero - c.T) + '"/></clipPath>');
+    s.push('<clipPath id="clipDown' + id + '"><rect x="' + c.L + '" y="' + zero + '" width="' + (c.W - c.L - c.R) + '" height="' + (c.B - zero) + '"/></clipPath>');
+    s.push('</defs>');
+
+    // 横向网格 + 纵轴标签（只标 0 / ±4k / ±8k）
+    [8000, 6000, 4000, 2000, -2000, -4000, -6000, -8000].forEach(function (v) {
+      var y = Y(v).toFixed(1);
+      s.push('<line class="grid-line" x1="' + c.L + '" y1="' + y + '" x2="' + (c.W - c.R) + '" y2="' + y + '"/>');
+      if (Math.abs(v) % 4000 === 0) {
+        s.push('<text class="axis-text" x="' + (c.L - 8) + '" y="' + (+y + 4) + '" text-anchor="end">' + (v > 0 ? '+' : '−') + (Math.abs(v) / 1000) + 'k</text>');
+      }
+    });
+    s.push('<line class="zero-line" x1="' + c.L + '" y1="' + zero + '" x2="' + (c.W - c.R) + '" y2="' + zero + '"/>');
+    s.push('<text class="axis-text" x="' + (c.L - 8) + '" y="' + (zero + 4) + '" text-anchor="end">0</text>');
+
+    // 纵向时间线
+    for (var t = 0; t <= DUR; t += 300) {
+      var x = X(t).toFixed(1);
+      s.push('<line class="grid-line" x1="' + x + '" y1="' + c.T + '" x2="' + x + '" y2="' + c.B + '"/>');
+      s.push('<text class="axis-text" x="' + x + '" y="' + c.labelY + '" text-anchor="middle">' + Math.round(t / 60) + '′</text>');
+    }
+
+    // 面积 + 折线
+    var pts = SERIES.map(function (p) { return X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1); }).join(' ');
+    var area = X(SERIES[0][0]).toFixed(1) + ',' + zero + ' ' + pts + ' ' + X(SERIES[SERIES.length - 1][0]).toFixed(1) + ',' + zero;
+    s.push('<polygon points="' + area + '" fill="url(#gUp' + id + ')" clip-path="url(#clipUp' + id + ')"/>');
+    s.push('<polygon points="' + area + '" fill="url(#gDown' + id + ')" clip-path="url(#clipDown' + id + ')"/>');
+    s.push('<polyline class="up-line" points="' + pts + '"/>');
+    s.push('<polyline class="up-line" points="' + pts + '" style="stroke: var(--r-400)" clip-path="url(#clipDown' + id + ')"/>');
+
+    // 事件轨：0 击杀 / 1 野怪 / 2 推塔
+    var laneNames = ['击杀', '野怪', '推塔'];
+    c.lanes.forEach(function (ly, i) {
+      s.push('<line class="lane-base" x1="' + c.L + '" y1="' + ly + '" x2="' + (c.W - c.R) + '" y2="' + ly + '"/>');
+      s.push('<text class="lane-label" x="' + c.laneX + '" y="' + (ly + 4) + '">' + laneNames[i] + '</text>');
+    });
+
+    KILLS.forEach(function (k) {
+      var x = X(k[0]);
+      var ly = c.lanes[0];
+      var col = k[1] ? '#E84057' : '#0AC8B9';
+      s.push('<line x1="' + x.toFixed(1) + '" y1="' + (k[1] ? ly : ly - 7) + '" x2="' + x.toFixed(1) + '" y2="' + (k[1] ? ly + 7 : ly) + '" stroke="' + col + '" stroke-width="2" opacity=".8"/>');
+    });
+
+    MONS.forEach(function (m) {
+      var x = X(m[0]), ly = c.lanes[1];
+      var col = m[3] === 'steal' ? '#C8AA6E' : m[2] ? '#E84057' : '#0AC8B9';
+      if (m[3] !== 'n') col = m[3] === 'steal' ? '#C8AA6E' : '#7B5CFF';
+      s.push('<path d="M' + x.toFixed(1) + ',' + (ly - 5) + ' l5,5 -5,5 -5,-5z" fill="' + col + '" opacity="' + (m[3] === 'steal' ? 1 : .85) + '"/>');
+      if (m[3] === 'steal') {
+        s.push('<line class="ev-steal" x1="' + x.toFixed(1) + '" y1="' + c.T + '" x2="' + x.toFixed(1) + '" y2="' + (c.lanes[2] + 6) + '"/>');
+        s.push('<circle class="pulse-ring" cx="' + x.toFixed(1) + '" cy="' + ly + '" r="7"/>');
+      }
+    });
+
+    TOWS.forEach(function (tw) {
+      var x = X(tw[0]), ly = c.lanes[2];
+      var col = tw[1] ? '#0AC8B9' : '#E84057';
+      var h = tw[2] ? 7 : 5;
+      s.push('<path d="M' + x.toFixed(1) + ',' + (ly - h) + ' l4,' + h + ' h-8z" fill="' + col + '" opacity=".8"/>');
+    });
+
+    s.push('<rect id="hit' + id + '" x="' + c.L + '" y="' + c.T + '" width="' + (c.W - c.L - c.R) + '" height="' + (c.B - c.T) + '" fill="transparent" style="cursor:crosshair"/>');
+    s.push('<line id="guide' + id + '" x1="0" y1="' + c.T + '" x2="0" y2="' + (c.B) + '" stroke="#8FA3BF" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>');
+    s.push('<circle id="dot' + id + '" r="4" cx="0" cy="0" fill="#C8AA6E" stroke="#010A13" stroke-width="2" opacity="0"/>');
+    s.push('</svg>');
+
+    chart.querySelector('svg') && chart.querySelector('svg').remove();
+    chart.insertAdjacentHTML('afterbegin', s.join(''));
+
+    var svg = chart.querySelector('svg');
+    var hit = document.getElementById('hit' + id);
+    var guide = document.getElementById('guide' + id);
+    var dot = document.getElementById('dot' + id);
+
+    function nearest(px) {
+      var rect = svg.getBoundingClientRect();
+      var vx = ((px - rect.left) / rect.width) * c.W;
+      var t = Math.max(0, Math.min(DUR, ((vx - c.L) / (c.W - c.L - c.R)) * DUR));
+      var best = SERIES[0], bd = Infinity;
+      SERIES.forEach(function (p) {
+        var d = Math.abs(p[0] - t);
+        if (d < bd) { bd = d; best = p; }
+      });
+      return best;
+    }
+
+    function show(px) {
+      var p = nearest(px);
+      var x = X(p[0]);
+      guide.setAttribute('x1', x); guide.setAttribute('x2', x);
+      guide.setAttribute('opacity', '1');
+      dot.setAttribute('cx', x); dot.setAttribute('cy', Y(p[1]));
+      dot.setAttribute('opacity', '1');
+
+      var mm = Math.floor(p[0] / 60), ss = String(Math.floor(p[0] % 60)).padStart(2, '0');
+      var diff = (p[1] >= 0 ? '+' : '−') + (Math.abs(p[1]) / 1000).toFixed(1) + 'k';
+      var ev = 0;
+      KILLS.forEach(function (k) { if (k[0] >= p[0] && k[0] < p[0] + 60) ev++; });
+      tip.innerHTML = '<p class="t">' + mm + ':' + ss + '</p>' +
+        '<p class="d" style="color:' + (p[1] >= 0 ? 'var(--win-text)' : 'var(--lose-text)') + '">经济差 ' + diff + '</p>' +
+        '<p class="e">本分钟 ' + ev + ' 次击杀</p>';
+      var svgRect = svg.getBoundingClientRect();
+      var boxRect = chart.getBoundingClientRect();
+      tip.style.left = (svgRect.left - boxRect.left + (x / c.W) * svgRect.width) + 'px';
+      tip.style.top = (svgRect.top - boxRect.top + (Y(p[1]) / c.H) * svgRect.height) + 'px';
+      tip.classList.add('on');
+      tip.style.marginLeft = '0px';
+    }
+
+    function hide() {
+      guide.setAttribute('opacity', '0');
+      dot.setAttribute('opacity', '0');
+      tip.classList.remove('on');
+    }
+
+    hit.addEventListener('pointermove', function (e) { show(e.clientX); });
+    hit.addEventListener('pointerdown', function (e) { show(e.clientX); });
+    hit.addEventListener('pointerleave', hide);
+    hit.addEventListener('pointercancel', hide);
+  }
+
+  renderChart();
+  var rz = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(rz);
+    rz = setTimeout(renderChart, 200);
+  });
+})();
+</script>
+
+</body>
+</html>
