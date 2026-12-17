@@ -3,1080 +3,1999 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>灵活组排 · 五人车胜率统计</title>
+<title>五人车战报 · 灵活组排五人车</title>
 <style>
-  :root {
-    --bg: #070b14;
-    --bg-soft: #0d1424;
-    --panel: #111b2e;
-    --line: #1e2d47;
-    --text: #e6edf7;
-    --muted: #8b9bb4;
-    --gold: #c8aa6e;
-    --gold-soft: #f0e6d2;
-    --win: #3ecf8e;
-    --lose: #ef5b5b;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; }
-  body {
-    min-height: 100vh;
-    background:
-      radial-gradient(1200px 600px at 15% -10%, rgba(30, 78, 140, 0.35), transparent 60%),
-      radial-gradient(900px 500px at 90% 0%, rgba(120, 86, 30, 0.22), transparent 55%),
-      var(--bg);
-    color: var(--text);
-    font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
-    padding: 32px 20px 64px;
-  }
-  .wrap { max-width: 1080px; margin: 0 auto; }
+/* ===== 1. 设计令牌 ===== */
+:root {
+  /* 中性（石墨蓝） */
+  --n-50: #F2F6FC;
+  --n-100: #DCE5F2;
+  --n-200: #C2CFE2;
+  --n-300: #9FB0C9;
+  --n-400: #8FA3BF;
+  --n-500: #6E7F99;
+  --n-600: #435671;
+  --n-700: #2B3B53;
+  --n-800: #1E2D47;
+  --n-850: #142338;
+  --n-900: #091428;
+  --n-925: #0A1428;
+  --n-950: #010A13;
 
-  header { margin-bottom: 26px; }
-  .kicker {
-    color: var(--gold);
-    font-size: 12px;
-    letter-spacing: 0.32em;
-    text-transform: uppercase;
-    margin-bottom: 10px;
-  }
-  h1 {
-    margin: 0 0 10px;
-    font-size: 34px;
-    font-weight: 650;
-    letter-spacing: 0.02em;
-    background: linear-gradient(180deg, #ffffff, #c8aa6e);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  .sub { color: var(--muted); font-size: 14px; line-height: 1.7; }
+  /* 金（荣誉 / 结论 / 抢龙） */
+  --g-50: #FDF9EF;
+  --g-100: #F0E6D2;
+  --g-200: #E3D3AE;
+  --g-300: #D2B77F;
+  --g-400: #C8AA6E;
+  --g-500: #B08F52;
+  --g-600: #8E7038;
+  --g-700: #785A28;
+  --g-800: #4A3818;
+  --g-900: #2B2110;
 
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-  .chip {
-    font-size: 12px;
-    color: var(--muted);
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    padding: 6px 12px;
-  }
-  .chip b { color: var(--gold-soft); font-weight: 600; }
+  /* 海克斯青（我方 / 正向） */
+  --c-50: #E6FFFB;
+  --c-100: #B8FBF2;
+  --c-200: #7FE8DC;
+  --c-300: #3FDCCB;
+  --c-400: #0AC8B9;
+  --c-500: #08A79B;
+  --c-600: #06837B;
+  --c-700: #045F5A;
+  --c-800: #033E3B;
+  --c-900: #021F1E;
 
-  .cards {
+  /* 暗红（对方 / 负向） */
+  --r-50: #FFEDEF;
+  --r-100: #FFC9CF;
+  --r-200: #FF9AA5;
+  --r-300: #FF6B7D;
+  --r-400: #E84057;
+  --r-500: #C42B41;
+  --r-600: #9B1F31;
+  --r-700: #711522;
+  --r-800: #470D15;
+  --r-900: #24060A;
+
+  /* 奥术紫（史诗野怪） */
+  --p-100: #D9CDFF;
+  --p-200: #B7A6FF;
+  --p-300: #9B85FF;
+  --p-400: #7B5CFF;
+  --p-600: #4A2FB0;
+  --p-800: #201352;
+
+  /* 语义别名 */
+  --bg: var(--n-950);
+  --surface-1: var(--n-900);
+  --surface-2: #0D1E33;
+  --surface-3: #12253C;
+  --line: var(--n-800);
+  --line-soft: #16263C;
+  --line-strong: var(--n-700);
+  --line-gold: rgba(200, 170, 110, .45);
+
+  --fg: var(--g-100);
+  --fg-2: var(--n-300);
+  --fg-3: var(--n-400);
+  --fg-dim: var(--n-500);
+
+  --gold: var(--g-400);
+  --gold-hi: var(--g-100);
+  --win: var(--c-400);
+  --win-text: var(--c-200);
+  --lose: var(--r-400);
+  --lose-text: var(--r-300);
+  --epic: var(--p-400);
+  --epic-text: var(--p-200);
+  --warn: #E0A33A;
+  --warn-text: #F2CE8A;
+
+  /* 字体 */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-serif: "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif CJK SC", "SimSun", serif;
+  --font-num: "SF Pro Display", "Segoe UI", "Helvetica Neue", Arial, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+
+  /* 字号阶梯 */
+  --fs-l1: 80px;
+  --fs-t1: 40px;
+  --fs-t2: 32px;
+  --fs-t3: 28px;
+  --fs-l3a: 20px;
+  --fs-l3b: 18px;
+  --fs-l3c: 15px;
+  --fs-l4a: 13px;
+  --fs-l4b: 12px;
+  --fs-l4c: 11px;
+
+  /* 间距 */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 64px;
+  --sp-9: 96px;
+
+  /* 圆角 / 切角 */
+  --r-1: 2px;
+  --r-2: 6px;
+  --r-3: 12px;
+  --r-pill: 999px;
+  --cut-3: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  --cut-2: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+
+  /* 阴影 */
+  --sh-1: inset 0 1px 0 rgba(240, 230, 210, .05), 0 2px 8px rgba(0, 0, 0, .35);
+  --sh-2: inset 0 1px 0 rgba(240, 230, 210, .06), 0 12px 32px rgba(0, 0, 0, .50);
+  --sh-3: 0 24px 64px rgba(0, 0, 0, .62);
+
+  /* 动效 */
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+  --ease: cubic-bezier(.2, 0, .2, 1);
+  --dur-pulse: 2400ms;
+
+  /* 布局 */
+  --w-content: 1200px;
+  --h-nav: 56px;
+  --focus: 2px solid var(--c-200);
+}
+
+/* ===== 2. 基础 ===== */
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+html, body { margin: 0; padding: 0; }
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 700px at 12% -10%, rgba(30, 78, 140, .26), transparent 62%),
+    radial-gradient(900px 560px at 88% -6%, rgba(120, 86, 30, .16), transparent 56%),
+    var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: var(--fs-l4a);
+  line-height: 1.7;
+  letter-spacing: .01em;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4, p, dl, dd, dt, ul, ol, li, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+b, strong { font-weight: 600; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+table { width: 100%; border-collapse: collapse; }
+svg { display: block; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+:focus-visible { outline: var(--focus); outline-offset: 2px; border-radius: var(--r-1); }
+::selection { background: rgba(200, 170, 110, .28); color: var(--g-50); }
+
+.wrap { max-width: var(--w-content); margin: 0 auto; padding: 0 var(--sp-6); }
+main.wrap { padding-bottom: var(--sp-8); }
+
+.kicker {
+  font-size: var(--fs-l4c);
+  letter-spacing: .26em;
+  text-transform: uppercase;
+  color: var(--gold);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ===== 3. 粘性导航 ===== */
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(1, 10, 19, .93);
+  border-bottom: 1px solid var(--line);
+}
+.nav::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(200,170,110,.55) 18%, rgba(240,230,210,.75) 50%, rgba(200,170,110,.55) 82%, transparent);
+  opacity: .55;
+}
+.nav-in {
+  max-width: var(--w-content);
+  margin: 0 auto;
+  padding: 0 var(--sp-6);
+  height: var(--h-nav);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-5);
+}
+.nav-brand { display: flex; align-items: center; gap: var(--sp-2); flex: none; }
+.nav-brand svg { width: 22px; height: 24px; }
+.nav-brand span {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  letter-spacing: .12em;
+  color: var(--gold-hi);
+}
+.nav-links { display: flex; align-items: center; gap: var(--sp-1); overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.nav-links::-webkit-scrollbar { display: none; }
+.nav-links a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: var(--h-nav);
+  padding: 0 var(--sp-3);
+  font-size: var(--fs-l4a);
+  color: var(--fg-2);
+  white-space: nowrap;
+  transition: color var(--dur-1) var(--ease);
+}
+.nav-links a::after {
+  content: "";
+  position: absolute;
+  left: var(--sp-3); right: var(--sp-3); bottom: 0;
+  height: 2px;
+  background: var(--gold);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--dur-2) var(--ease);
+}
+.nav-links a:hover { color: var(--gold-hi); }
+.nav-links a.is-active { color: var(--g-50); }
+.nav-links a.is-active::after { transform: scaleX(1); }
+.nav-meta {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-l4c);
+  color: var(--fg-3);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.nav-progress {
+  position: absolute;
+  left: 0; right: 0; bottom: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--c-600), var(--c-300));
+  transform: scaleX(0);
+  transform-origin: left;
+  opacity: 0;
+}
+.nav.is-loading .nav-progress { opacity: 1; animation: indet 1200ms var(--ease) infinite; }
+@keyframes indet { 0% { transform: scaleX(.05) } 60% { transform: scaleX(.75) } 100% { transform: scaleX(1) } }
+
+.pulse {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--c-400);
+  box-shadow: 0 0 0 0 rgba(10, 200, 185, .55);
+  animation: pulse var(--dur-pulse) var(--ease) infinite;
+  flex: none;
+}
+@keyframes pulse {
+  0%   { transform: scale(1);   opacity: 1; }
+  55%  { transform: scale(1.9); opacity: .18; }
+  100% { transform: scale(1);   opacity: 1; }
+}
+
+/* ===== 4. Hero ===== */
+.hero {
+  position: relative;
+  margin: var(--sp-5) 0 var(--sp-4);
+  clip-path: var(--cut-3);
+  background:
+    linear-gradient(var(--surface-1), var(--surface-1)) padding-box,
+    linear-gradient(160deg, rgba(200,170,110,.52), rgba(30,45,71,.9) 42%, rgba(10,200,185,.28)) border-box;
+  border: 1px solid transparent;
+  overflow: hidden;
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(10, 200, 185, .055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(10, 200, 185, .055) 1px, transparent 1px);
+  background-size: 40px 40px;
+  -webkit-mask-image: radial-gradient(620px 300px at 78% 8%, #000 0%, transparent 78%);
+  mask-image: radial-gradient(620px 300px at 78% 8%, #000 0%, transparent 78%);
+  pointer-events: none;
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--g-400) 22%, var(--g-100) 50%, var(--g-400) 78%, transparent);
+  opacity: .8;
+}
+.hero-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.06fr) auto minmax(220px, .72fr);
+  gap: var(--sp-6);
+  align-items: center;
+  padding: var(--sp-6);
+}
+.hero-id { display: flex; align-items: center; gap: var(--sp-5); min-width: 0; }
+.seal { width: 88px; height: 96px; flex: none; }
+.hero-id-txt { min-width: 0; }
+h1 {
+  font-family: var(--font-serif);
+  font-size: var(--fs-t1);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: .04em;
+  margin: var(--sp-2) 0;
+  background: linear-gradient(180deg, #FFFFFF 8%, var(--g-100) 46%, var(--g-400) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 0 32px rgba(200, 170, 110, .16);
+}
+.hero-sub { color: var(--fg-2); font-size: var(--fs-l4a); line-height: 1.7; max-width: 34ch; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.hero-meta {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 12px var(--sp-6);
+  border-top: 1px solid var(--line-soft);
+  background: rgba(255, 255, 255, .012);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-1);
+  background: rgba(255, 255, 255, .025);
+  font-size: var(--fs-l4c);
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+.chip b { color: var(--g-200); font-weight: 600; }
+
+.hero-rate { display: flex; align-items: center; gap: var(--sp-5); }
+.ring { position: relative; width: 248px; height: 248px; flex: none; }
+.ring svg { width: 100%; height: 100%; }
+.ring-track { fill: none; stroke: var(--n-800); stroke-width: 10; }
+.ring-dash {
+  fill: none;
+  stroke: rgba(200, 170, 110, .22);
+  stroke-width: 1;
+  stroke-dasharray: 2 10;
+}
+.ring-val {
+  fill: none;
+  stroke: url(#ringGrad);
+  stroke-width: 10;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 108px 108px;
+  filter: drop-shadow(0 0 6px rgba(200, 170, 110, .35));
+}
+.ring-in {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+.rate-num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-l1);
+  font-weight: 700;
+  line-height: .92;
+  letter-spacing: -.045em;
+  background: linear-gradient(180deg, #FFFFFF 0%, var(--g-100) 42%, var(--g-400) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.rate-num span { font-size: 32px; font-weight: 600; letter-spacing: 0; margin-left: 2px; }
+.rate-lab {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-l4b);
+  letter-spacing: .26em;
+  color: var(--fg-3);
+}
+.hero-score { min-width: 176px; }
+.score-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-t2);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.score-line .w { color: var(--win-text); }
+.score-line .l { color: var(--lose-text); }
+.score-line i { color: var(--fg-3); font-style: normal; font-size: var(--fs-l3a); }
+.score-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  margin: var(--sp-3) 0 var(--sp-3);
+  border-radius: var(--r-1);
+  overflow: hidden;
+}
+.score-bar i { display: block; height: 100%; }
+.score-bar i.w { background: linear-gradient(90deg, var(--c-600), var(--c-400)); }
+.score-bar i.l { flex: 1; background: linear-gradient(90deg, var(--r-500), var(--r-600)); }
+.score-legend { display: flex; gap: var(--sp-4); }
+.score-legend div { display: flex; flex-direction: column; gap: 2px; }
+.score-legend dt { font-size: var(--fs-l4c); color: var(--fg-3); letter-spacing: .12em; }
+.score-legend dd { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: var(--fs-l4a); color: var(--g-200); font-weight: 600; }
+
+.hero-form { border-left: 1px solid var(--line); padding-left: var(--sp-5); }
+.hero-form .k { font-size: var(--fs-l4c); letter-spacing: .22em; color: var(--fg-3); }
+.form-strip { display: grid; grid-template-columns: repeat(5, 26px); gap: 4px; margin: var(--sp-3) 0; }
+.fb {
+  display: grid;
+  place-items: center;
+  height: 32px;
+  font-size: var(--fs-l4c);
+  font-weight: 600;
+  border-radius: var(--r-1);
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, .05);
+}
+.fb.w { color: var(--win-text); background: rgba(10, 200, 185, .12); border-color: rgba(10, 200, 185, .34); }
+.fb.l { color: var(--lose-text); background: rgba(232, 64, 87, .11); border-color: rgba(232, 64, 87, .30); }
+.form-sum { font-size: var(--fs-l4b); color: var(--fg-2); }
+.form-sum b { font-family: var(--font-num); font-size: var(--fs-l3c); color: var(--g-100); }
+.fresh {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--sp-3);
+  font-size: var(--fs-l4c);
+  color: var(--fg-3);
+}
+
+/* ===== 5. KPI ===== */
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-4); }
+.kpi {
+  position: relative;
+  padding: 18px 20px 16px;
+  clip-path: var(--cut-2);
+  background:
+    linear-gradient(var(--surface-2), var(--surface-2)) padding-box,
+    linear-gradient(150deg, rgba(200, 170, 110, .26), rgba(30, 45, 71, .9)) border-box;
+  border: 1px solid transparent;
+}
+.kpi.is-lead { background: linear-gradient(var(--surface-2), var(--surface-2)) padding-box, linear-gradient(150deg, rgba(200,170,110,.6), rgba(30,45,71,.9)) border-box; }
+.kpi .k { font-size: var(--fs-l4c); letter-spacing: .22em; color: var(--fg-3); }
+.kpi .v {
+  margin-top: var(--sp-2);
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-t2);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -.02em;
+  color: var(--g-50);
+}
+.kpi .v small { margin-left: 4px; font-size: var(--fs-l4a); font-weight: 400; color: var(--fg-2); letter-spacing: 0; }
+.kpi .v.name {
+  font-family: var(--font-sans);
+  font-size: var(--fs-l3a);
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: var(--g-100);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 16ch;
+  line-height: 1.35;
+}
+.kpi .v .u { font-size: var(--fs-l4b); color: var(--fg-3); font-weight: 400; margin: 0 6px; }
+.kpi .s { margin-top: var(--sp-2); font-size: var(--fs-l4b); color: var(--fg-3); line-height: 1.6; }
+.kpi .s .badge { vertical-align: middle; margin-left: 2px; }
+.kpi .s b { color: var(--g-200); font-weight: 600; font-variant-numeric: tabular-nums; }
+.kpi .s .w { color: var(--win-text); }
+.kpi .s .l { color: var(--lose-text); }
+
+/* ===== 6. 模块头与折叠 ===== */
+.sec { margin-top: var(--sp-8); scroll-margin-top: calc(var(--h-nav) + 12px); }
+.sec-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding-bottom: var(--sp-3);
+  margin-bottom: var(--sp-4);
+  border-bottom: 1px solid var(--line-soft);
+}
+.sec-title { display: flex; align-items: baseline; gap: var(--sp-3); flex-wrap: wrap; min-width: 0; }
+.idx {
+  font-family: var(--font-num);
+  font-size: var(--fs-l4c);
+  letter-spacing: .2em;
+  color: var(--gold);
+  border-right: 1px solid var(--line);
+  padding-right: var(--sp-3);
+}
+h2 {
+  font-family: var(--font-serif);
+  font-size: var(--fs-t2);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: .06em;
+  color: var(--g-50);
+}
+.sec-sub { font-size: var(--fs-l4b); color: var(--fg-3); }
+.sec-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: none;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  background: rgba(255, 255, 255, .02);
+  font-size: var(--fs-l4b);
+  color: var(--fg-2);
+  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.sec-toggle:hover { border-color: var(--line-gold); background: rgba(200, 170, 110, .08); color: var(--g-100); }
+.sec-toggle:active { transform: translateY(1px); }
+.sec-meta { font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.sec-toggle .chev { transform: translateY(-2px) rotate(45deg); }
+.sec.is-folded .sec-toggle .chev { transform: translateY(-1px) rotate(-45deg); }
+.sec.is-folded .sec-body { display: none; }
+.sec.is-folded .sec-head { border-bottom-color: transparent; margin-bottom: 0; }
+.chev {
+  width: 7px; height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  flex: none;
+  transition: transform var(--dur-2) var(--ease);
+}
+
+/* ===== 7. 面板 / 按钮 / 徽章 ===== */
+.panel { background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-3); overflow: hidden; box-shadow: var(--sh-1); }
+.cut {
+  clip-path: var(--cut-3);
+  background:
+    linear-gradient(var(--surface-1), var(--surface-1)) padding-box,
+    linear-gradient(155deg, rgba(200, 170, 110, .34), rgba(30, 45, 71, .95) 55%, rgba(10, 200, 185, .18)) border-box;
+  border: 1px solid transparent;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--r-2);
+  font-size: var(--fs-l4a);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+}
+.btn:active { transform: translateY(1px); }
+.btn-primary { background: linear-gradient(180deg, var(--g-300), var(--g-500)); border-color: rgba(240, 230, 210, .32); color: #160F02; }
+.btn-primary:hover { background: linear-gradient(180deg, var(--g-200), var(--g-400)); }
+.btn-secondary { background: rgba(255, 255, 255, .03); border-color: var(--line); color: var(--g-100); }
+.btn-secondary:hover { border-color: var(--line-gold); background: rgba(200, 170, 110, .09); }
+.btn-ghost { color: var(--fg-2); }
+.btn-ghost:hover { color: var(--g-100); background: rgba(255, 255, 255, .045); }
+.btn.icon { width: 36px; padding: 0; font-size: 15px; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn:disabled:hover { background: none; border-color: var(--line); }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid;
+  border-radius: var(--r-1);
+  font-size: var(--fs-l4c);
+  font-weight: 600;
+  letter-spacing: .06em;
+  white-space: nowrap;
+}
+.badge.win { color: var(--win-text); background: rgba(10, 200, 185, .10); border-color: rgba(10, 200, 185, .36); }
+.badge.lose { color: var(--lose-text); background: rgba(232, 64, 87, .10); border-color: rgba(232, 64, 87, .34); }
+.badge.gold { color: var(--g-200); background: rgba(200, 170, 110, .10); border-color: var(--line-gold); }
+.badge.epic { color: var(--epic-text); background: rgba(123, 92, 255, .12); border-color: rgba(123, 92, 255, .38); }
+.badge.mute { color: var(--fg-2); background: rgba(255, 255, 255, .03); border-color: var(--line); }
+
+/* ===== 8. 玩家榜 ===== */
+.podium { display: grid; grid-template-columns: 1fr 1.12fr 1fr; grid-template-areas: "two one three"; gap: var(--sp-4); align-items: end; margin-bottom: var(--sp-4); }
+.pod {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-height: 206px;
+  padding: 18px 20px;
+  position: relative;
+  clip-path: var(--cut-3);
+  background:
+    linear-gradient(var(--surface-1), var(--surface-1)) padding-box,
+    linear-gradient(160deg, rgba(200, 170, 110, .22), rgba(30, 45, 71, .95)) border-box;
+  border: 1px solid transparent;
+}
+.pod::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: currentColor; opacity: .5; }
+.pod.p1 { grid-area: one; min-height: 238px; padding: 24px 22px; color: var(--g-400); background: linear-gradient(var(--surface-1), var(--surface-1)) padding-box, linear-gradient(160deg, rgba(200,170,110,.75), rgba(30,45,71,.95) 60%, rgba(200,170,110,.35)) border-box; }
+.pod.p2 { grid-area: two; color: var(--n-200); }
+.pod.p3 { grid-area: three; color: var(--g-500); }
+.pod-top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.medal {
+  width: 26px; height: 28px;
+  display: grid;
+  place-items: center;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: linear-gradient(180deg, var(--g-200), var(--g-500));
+  color: #14100A;
+  font-family: var(--font-num);
+  font-size: var(--fs-l4b);
+  font-weight: 700;
+}
+.pod.p2 .medal { background: linear-gradient(180deg, #EAF0FA, #9FB0C9); }
+.pod.p3 .medal { background: linear-gradient(180deg, #D8B98A, #8E7038); }
+.pod-tag { font-size: var(--fs-l4c); letter-spacing: .2em; color: var(--fg-3); }
+.pod-person { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.pod-name { font-size: var(--fs-l3a); font-weight: 600; color: var(--g-50); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
+.ptag { margin-left: 3px; font-family: var(--font-num); font-size: var(--fs-l4b); font-weight: 400; color: var(--fg-3); letter-spacing: 0; }
+.pod-meta { font-size: var(--fs-l4c); color: var(--fg-3); margin-top: 2px; }
+.pod-rate {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-t1);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -.03em;
+  color: var(--g-100);
+}
+.pod-rate span { font-size: var(--fs-l4a); color: var(--fg-2); margin-left: 2px; letter-spacing: 0; }
+.bar { height: 6px; border-radius: var(--r-1); background: rgba(255, 255, 255, .06); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--c-600), var(--c-300)); }
+.pod-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.dots { display: flex; gap: 3px; flex-wrap: wrap; }
+.dot { width: 12px; height: 12px; border-radius: var(--r-1); background: rgba(255, 255, 255, .09); }
+.dot.w { background: var(--win); }
+.dot.l { background: transparent; border: 1px solid rgba(232, 64, 87, .8); }
+.score { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: var(--fs-l4b); color: var(--g-200); }
+
+.board table { table-layout: fixed; }
+.board th {
+  padding: 10px 16px;
+  background: rgba(255, 255, 255, .015);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-l4c);
+  font-weight: 600;
+  letter-spacing: .14em;
+  color: var(--fg-3);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.board td { padding: 12px 16px; border-bottom: 1px solid var(--line-soft); font-size: var(--fs-l3c); color: var(--fg); overflow: hidden; }
+.board tbody tr { transition: background var(--dur-1) var(--ease); }
+.board tbody tr:hover { background: rgba(200, 170, 110, .05); }
+.board tbody tr:last-child td { border-bottom: 1px solid var(--line-soft); }
+.rank {
+  width: 26px; height: 26px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--r-1);
+  font-family: var(--font-num);
+  font-size: var(--fs-l4b);
+  color: var(--fg-2);
+}
+.pcell { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.pname { font-weight: 600; color: var(--g-100); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+.rate-cell { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.rate-cell .bar { flex: 1; min-width: 40px; }
+.pct { width: 52px; flex: none; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: 600; color: var(--g-100); }
+.board-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 12px 16px;
+  font-size: var(--fs-l4b);
+  color: var(--fg-3);
+  background: rgba(255, 255, 255, .012);
+}
+.board-foot svg { flex: none; }
+
+/* ===== 9. 锐评 ===== */
+.crit-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--sp-4); align-items: start; }
+.crit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: 20px;
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  box-shadow: var(--sh-1);
+}
+.crit-grid:not(.is-open) .crit-extra { display: none; }
+.crit-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3); }
+.crit-name { font-size: var(--fs-l3b); font-weight: 600; color: var(--g-50); }
+.crit-meta { margin-top: 4px; font-size: var(--fs-l4c); color: var(--fg-3); }
+.crit-summary {
+  font-size: var(--fs-l3b);
+  line-height: 1.7;
+  color: var(--g-100);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.crit-more { border-top: 1px solid var(--line-soft); padding-top: 10px; }
+.crit-more > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--fs-l4b);
+  color: var(--fg-2);
+  transition: color var(--dur-1) var(--ease);
+}
+.crit-more > summary::-webkit-details-marker { display: none; }
+.crit-more > summary:hover { color: var(--g-100); }
+.crit-more > summary .chev { margin-left: auto; transform: rotate(-45deg); }
+.crit-more[open] > summary .chev { transform: rotate(45deg); }
+.crit-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-4); margin-top: var(--sp-3); }
+.crit-block h4 { display: flex; align-items: center; gap: 6px; font-size: var(--fs-l4c); font-weight: 600; letter-spacing: .14em; margin-bottom: 6px; }
+.crit-block h4::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+.crit-block.weakness h4 { color: var(--lose-text); }
+.crit-block.strength h4 { color: var(--win-text); }
+.crit-block.advice h4 { color: var(--g-300); }
+.crit-block li { position: relative; padding-left: 12px; font-size: var(--fs-l4a); line-height: 1.75; color: var(--fg-2); }
+.crit-block li::before { content: ""; position: absolute; left: 0; top: .78em; width: 4px; height: 1px; background: var(--fg-3); }
+.crit-ev { margin-top: var(--sp-3); padding-top: 10px; border-top: 1px dashed var(--line); font-size: var(--fs-l4c); line-height: 1.75; color: var(--fg-3); }
+.crit-pending { color: var(--warn-text); }
+.more-row { display: flex; justify-content: center; margin-top: var(--sp-4); }
+
+/* ===== 10. 复盘头 + 选择器 ===== */
+.sec-ctl { display: flex; align-items: center; gap: var(--sp-2); flex: none; }
+.sel { position: relative; display: inline-flex; }
+.sel select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 36px;
+  max-width: 340px;
+  padding: 0 34px 0 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  color: var(--g-100);
+  font-family: inherit;
+  font-size: var(--fs-l4a);
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+.sel select:hover { border-color: var(--line-gold); }
+.sel select:focus-visible { outline: var(--focus); outline-offset: 2px; }
+.sel .chev { position: absolute; right: 13px; top: 50%; margin-top: -6px; pointer-events: none; color: var(--fg-2); }
+
+/* ===== 11. 经济差曲线 ===== */
+.chart-panel { position: relative; }
+.chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line-soft);
+  flex-wrap: wrap;
+}
+.chart-head .k { font-size: var(--fs-l4c); letter-spacing: .2em; color: var(--fg-3); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: var(--fs-l4c); color: var(--fg-3); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: var(--r-1); flex: none; }
+.chart { position: relative; padding: 10px 12px 6px; }
+.chart svg { width: 100%; height: auto; display: block; }
+.chart .axis-text { fill: var(--fg-3); font-size: 11px; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.chart .grid-line { stroke: #16263C; stroke-width: 1; }
+.chart .zero-line { stroke: #3A4A63; stroke-width: 1; }
+.chart .lane-base { stroke: #1B2739; stroke-width: 1; }
+.chart .lane-label { fill: var(--fg-3); font-size: 11px; font-family: var(--font-sans); }
+.chart .up-line { fill: none; stroke: var(--c-400); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .ev-steal { stroke: var(--g-400); stroke-width: 1; stroke-dasharray: 4 4; opacity: .8; }
+.chart .pulse-ring {
+  fill: none;
+  stroke: var(--g-300);
+  stroke-width: 1.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: stealPulse var(--dur-pulse) var(--ease) infinite;
+}
+@keyframes stealPulse {
+  0%   { transform: scale(.6); opacity: .9; }
+  70%  { transform: scale(1.9); opacity: 0; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+.tip {
+  position: absolute;
+  z-index: 5;
+  min-width: 132px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+  box-shadow: var(--sh-2);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, calc(-100% - 12px));
+  transition: opacity var(--dur-1) var(--ease);
+  will-change: opacity;
+}
+.tip.on { opacity: 1; }
+.tip .t { font-family: var(--font-num); font-size: var(--fs-l4c); color: var(--fg-3); }
+.tip .d { margin-top: 2px; font-family: var(--font-num); font-size: var(--fs-l3c); font-weight: 600; }
+.tip .e { margin-top: 4px; font-size: var(--fs-l4c); color: var(--fg-2); line-height: 1.5; }
+.chart-hint { padding: 0 18px 12px; font-size: var(--fs-l4c); color: var(--fg-3); }
+.chart-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  min-height: 240px;
+  padding: 24px;
+  text-align: center;
+  color: var(--fg-2);
+}
+.chart-empty svg { width: 56px; height: 60px; opacity: .7; }
+.chart-empty p { font-size: var(--fs-l4b); color: var(--fg-3); line-height: 1.8; max-width: 40ch; }
+
+/* ===== 12. 2×2 统计 + 抢龙高光 ===== */
+.grid-2 { display: grid; grid-template-columns: 1.05fr .95fr; gap: var(--sp-4); margin-top: var(--sp-4); }
+.grid-2.is-single { grid-template-columns: 1fr; }
+.stat4 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  overflow: hidden;
+}
+.stat { padding: 14px 18px 16px; background: var(--surface-1); }
+.stat .k { font-size: var(--fs-l4c); letter-spacing: .16em; color: var(--fg-3); }
+.stat .v {
+  margin-top: 6px;
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-t3);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -.02em;
+  color: var(--g-50);
+}
+.stat .v.w { color: var(--win-text); }
+.stat .v.l { color: var(--lose-text); }
+.stat .s { margin-top: 4px; font-size: var(--fs-l4c); color: var(--fg-3); }
+.steal {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: 18px 20px;
+  overflow: hidden;
+  clip-path: var(--cut-3);
+  background:
+    linear-gradient(150deg, rgba(200, 170, 110, .10), var(--surface-2) 46%) padding-box,
+    linear-gradient(150deg, rgba(200, 170, 110, .75), rgba(30, 45, 71, .9)) border-box;
+  border: 1px solid transparent;
+}
+.steal.is-epic {
+  background:
+    linear-gradient(150deg, rgba(123, 92, 255, .12), var(--surface-2) 46%) padding-box,
+    linear-gradient(150deg, rgba(123, 92, 255, .6), rgba(30, 45, 71, .9)) border-box;
+}
+.steal-ico {
+  width: 52px; height: 58px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: linear-gradient(180deg, var(--g-200), var(--g-600));
+  color: #14100A;
+}
+.steal.is-epic .steal-ico { background: linear-gradient(180deg, var(--p-200), var(--p-600)); color: #0E0820; }
+.steal-ico svg { width: 24px; height: 24px; }
+.steal-txt { min-width: 0; }
+.steal-txt .k { font-size: var(--fs-l4c); letter-spacing: .22em; color: var(--g-300); }
+.steal.is-epic .steal-txt .k { color: var(--epic-text); }
+.steal-title { margin-top: 2px; font-family: var(--font-serif); font-size: var(--fs-t3); line-height: 1.25; letter-spacing: .04em; color: var(--g-50); }
+.steal-meta { margin-top: 4px; font-size: var(--fs-l4b); color: var(--fg-2); }
+.steal-time {
+  margin-left: auto;
+  text-align: right;
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-t3);
+  font-weight: 700;
+  color: var(--g-200);
+  flex: none;
+}
+.steal-time small { display: block; margin-top: 2px; font-family: var(--font-sans); font-size: var(--fs-l4c); font-weight: 400; color: var(--fg-3); }
+
+/* ===== 13. 双方阵容 ===== */
+.lineups { padding: 18px; margin-top: var(--sp-4); }
+.lu { display: grid; grid-template-columns: 1fr 48px 1fr; gap: var(--sp-3); }
+.lu > div { min-width: 0; }
+.lu-col-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--line-soft);
+  font-size: var(--fs-l4c);
+  letter-spacing: .18em;
+}
+.lu-col-head.ours { color: var(--win-text); }
+.lu-col-head.enemy { color: var(--lose-text); }
+.lu-col-head b { margin-left: auto; font-family: var(--font-num); font-size: var(--fs-l4b); color: var(--fg-2); }
+.lu-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 6px;
+  border-radius: var(--r-2);
+  transition: background var(--dur-1) var(--ease);
+}
+.lu-row:hover { background: rgba(255, 255, 255, .035); }
+.lu-main { flex: 1; min-width: 0; }
+.lu-champ { display: block; font-size: var(--fs-l3c); font-weight: 600; color: var(--g-100); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lu-name { display: block; font-size: var(--fs-l4c); color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lu-pos {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-1);
+  font-size: var(--fs-l4c);
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+.lu-rank {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid rgba(200, 170, 110, .32);
+  border-radius: var(--r-1);
+  background: rgba(200, 170, 110, .07);
+  font-size: var(--fs-l4c);
+  color: var(--g-300);
+  white-space: nowrap;
+}
+.lu-kda { flex: none; min-width: 52px; text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: var(--fs-l4b); color: var(--fg-2); }
+.vs { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); padding-top: 30px; }
+.vs-line { width: 1px; flex: 1; background: linear-gradient(180deg, transparent, var(--line-strong) 20%, var(--line-strong) 80%, transparent); }
+.vs-badge {
+  flex: none;
+  padding: 3px 6px;
+  border: 1px solid var(--line-gold);
+  border-radius: var(--r-1);
+  background: var(--surface-2);
+  font-family: var(--font-serif);
+  font-size: var(--fs-l4b);
+  letter-spacing: .1em;
+  color: var(--g-400);
+}
+
+/* 英雄头像：CDN + 首字兜底 */
+.av {
+  position: relative;
+  flex: none;
+  width: 44px; height: 44px;
+  border-radius: var(--r-2);
+  overflow: hidden;
+  background: #0B1727;
+  border: 1px solid rgba(200, 170, 110, .22);
+}
+.av i {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  font-size: var(--fs-l3c);
+  font-weight: 600;
+  color: var(--g-200);
+  background: linear-gradient(160deg, hsl(var(--av-h, 210) 45% 20%), hsl(var(--av-h, 210) 42% 10%));
+}
+.av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.av.ours { border-color: rgba(10, 200, 185, .45); }
+.av.enemy { border-color: rgba(232, 64, 87, .40); }
+.av.sm { width: 32px; height: 32px; border-radius: var(--r-1); }
+.av.sm i { font-size: var(--fs-l4b); }
+.av.lg { width: 52px; height: 52px; }
+.av.lg i { font-size: var(--fs-l3a); }
+
+/* ===== 14. 经济 / 补刀热力 ===== */
+.heat { padding: 18px; margin-top: var(--sp-4); }
+.heat table th {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: var(--fs-l4c);
+  font-weight: 600;
+  letter-spacing: .1em;
+  color: var(--fg-3);
+  text-align: right;
+  white-space: nowrap;
+}
+.heat table th:first-child { text-align: left; }
+.heat td { padding: 4px 6px; text-align: right; }
+.heat td:first-child { padding-left: 8px; text-align: left; }
+.hcell {
+  position: relative;
+  display: block;
+  padding: 7px 8px;
+  border-radius: var(--r-1);
+  overflow: hidden;
+}
+.hcell::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: calc(var(--v, 0) * 100%);
+  background: linear-gradient(90deg, rgba(10, 200, 185, .26), rgba(10, 200, 185, .03));
+}
+.hcell b { position: relative; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: 600; font-size: var(--fs-l4b); color: var(--g-200); }
+.hcell small { position: relative; margin-left: 4px; font-family: var(--font-num); font-size: var(--fs-l4c); color: var(--fg-3); }
+.heat .who { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-l4b); color: var(--g-100); }
+.heat .who span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ===== 15. 关键事件 ===== */
+.events { padding: 8px 18px 18px; margin-top: var(--sp-4); }
+.ev-group { position: relative; }
+.ev-group::before {
+  content: "";
+  position: absolute;
+  left: 66px; top: 34px; bottom: 6px;
+  width: 1px;
+  background: var(--line-soft);
+}
+.ev-gh {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 0 6px;
+  font-size: var(--fs-l4c);
+  letter-spacing: .16em;
+  color: var(--fg-3);
+}
+.ev-gh::after { content: ""; flex: 1; height: 1px; background: var(--line-soft); }
+.ev-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 48px 26px 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(30, 45, 71, .45);
+}
+.ev-group .ev-row:last-child { border-bottom: 0; }
+.ev-t { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: var(--fs-l4b); color: var(--fg-3); }
+.ev-ico { width: 20px; height: 20px; display: grid; place-items: center; background: var(--surface-1); border-radius: var(--r-1); }
+.ev-row.ours .ev-ico { color: var(--win-text); }
+.ev-row.enemy .ev-ico { color: var(--lose-text); }
+.ev-row.gold .ev-ico { color: var(--g-300); }
+.ev-d {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: var(--fs-l4a);
+  line-height: 1.55;
+  color: var(--fg);
+  min-width: 0;
+}
+.ev-d b { color: var(--g-100); font-weight: 600; }
+.ev-d em { font-style: normal; color: var(--lose-text); }
+.ev-d u { text-decoration: none; color: var(--g-300); }
+.events-more { display: flex; justify-content: center; padding-top: var(--sp-3); }
+
+/* ===== 16. 对局明细 ===== */
+.matches { margin-top: 0; }
+.mg-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--line-soft);
+  background: rgba(255, 255, 255, .018);
+  font-size: var(--fs-l4c);
+  letter-spacing: .14em;
+  color: var(--fg-3);
+}
+.mg-head b { font-family: var(--font-num); font-weight: 600; color: var(--g-200); }
+.mg-head .sp { margin-left: auto; }
+.mrow {
+  display: grid;
+  grid-template-columns: 4px 92px 58px 1fr 60px;
+  gap: 14px;
+  align-items: center;
+  height: 48px;
+  border-bottom: 1px solid var(--line-soft);
+  transition: background var(--dur-1) var(--ease);
+}
+.mrow:hover { background: rgba(200, 170, 110, .045); }
+.mrow .band { height: 100%; background: var(--c-400); opacity: .8; }
+.mrow.lose .band { background: var(--r-400); opacity: .75; }
+.mrow .mt { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: var(--fs-l4b); color: var(--fg-3); }
+.mrow .res { display: flex; }
+.mrow .lu-txt { padding-right: 8px; font-size: var(--fs-l4b); color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mrow .dur { padding-right: 18px; text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: var(--fs-l4b); color: var(--fg-3); }
+.load-more {
+  width: 100%;
+  height: 48px;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-l4b);
+  color: var(--fg-2);
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.load-more:hover { background: rgba(200, 170, 110, .07); color: var(--g-100); }
+
+/* ===== 17. 页尾口径 ===== */
+.note { margin-top: var(--sp-7); border: 1px solid var(--line); border-radius: var(--r-3); background: var(--surface-1); overflow: hidden; }
+.note > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 14px 18px;
+  font-size: var(--fs-l4b);
+  color: var(--fg-2);
+  cursor: pointer;
+  list-style: none;
+}
+.note > summary::-webkit-details-marker { display: none; }
+.note > summary:hover { color: var(--g-100); }
+.note > summary .chev { margin-left: auto; transform: translateY(-2px) rotate(-45deg); }
+.note[open] > summary .chev { transform: translateY(1px) rotate(45deg); }
+.note .lines { padding: 0 18px 16px; font-size: var(--fs-l4c); line-height: 1.9; color: var(--fg-3); }
+.note .lines p + p { margin-top: 6px; }
+.note .lines code { padding: 1px 5px; border-radius: var(--r-1); background: rgba(255, 255, 255, .05); color: var(--g-200); font-family: ui-monospace, Consolas, monospace; }
+
+/* ===== 18. 全局状态 ===== */
+.banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-top: var(--sp-4);
+  padding: 12px 16px;
+  border: 1px solid rgba(224, 163, 58, .42);
+  border-left: 3px solid var(--warn);
+  border-radius: var(--r-2);
+  background: rgba(224, 163, 58, .08);
+  font-size: var(--fs-l4b);
+  color: var(--warn-text);
+}
+.banner[hidden] { display: none; }
+.banner .btn { margin-left: auto; height: 30px; }
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 48px 24px;
+  min-height: 240px;
+  justify-content: center;
+  text-align: center;
+  color: var(--fg-2);
+}
+.empty svg { width: 56px; height: 60px; opacity: .7; }
+.empty h3 { font-family: var(--font-serif); font-size: var(--fs-l3a); color: var(--g-100); letter-spacing: .04em; }
+.empty p { font-size: var(--fs-l4b); color: var(--fg-3); line-height: 1.8; max-width: 40ch; }
+.empty code { padding: 1px 5px; border-radius: var(--r-1); background: rgba(255, 255, 255, .05); color: var(--g-200); font-family: ui-monospace, Consolas, monospace; }
+
+/* ===== 19. Toast / 返回顶部 ===== */
+.toast {
+  position: fixed;
+  right: 24px;
+  bottom: 80px;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid rgba(10, 200, 185, .45);
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+  box-shadow: var(--sh-2);
+  font-size: var(--fs-l4a);
+  color: var(--g-100);
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
+}
+.toast.on { opacity: 1; transform: none; }
+.toast svg { width: 16px; height: 16px; color: var(--c-400); flex: none; }
+.to-top {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 60;
+  width: 44px; height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+  color: var(--fg-2);
+  box-shadow: var(--sh-2);
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease), border-color var(--dur-1);
+}
+.to-top.on { opacity: 1; transform: none; pointer-events: auto; }
+.to-top:hover { border-color: var(--line-gold); color: var(--g-100); }
+
+/* ===== 20. 首屏入场（只在首次 boot 播放） ===== */
+[data-boot="1"] .anim-in { animation: enter var(--dur-3) var(--ease) both; }
+@keyframes enter { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
+
+/* ===== 21. 响应式 ===== */
+@media (max-width: 1279px) {
+  .crit-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 1180px) {
+  .hero-grid { grid-template-columns: minmax(0, 1fr) auto; }
+  .hero-form { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); padding-left: 0; padding-top: var(--sp-4); }
+  .form-strip { grid-template-columns: repeat(10, 1fr); max-width: 460px; }
+}
+@media (max-width: 1023px) {
+  .wrap, .nav-in { padding: 0 20px; }
+  .hero-grid { grid-template-columns: 1fr; }
+  .hero-rate { justify-content: flex-start; }
+  .kpis { grid-template-columns: repeat(2, 1fr); }
+  .podium { grid-template-columns: 1fr; grid-template-areas: "one" "two" "three"; }
+  .pod, .pod.p1 { min-height: 0; }
+  .grid-2 { grid-template-columns: 1fr; }
+  .board th:nth-child(4), .board td.c-wl { display: none; }
+  .board th:nth-child(7), .board td.c-dots { display: none; }
+  .pname { max-width: none; }
+}
+@media (max-width: 767px) {
+  body { font-size: 13px; }
+  .wrap, .nav-in { padding: 0 16px; }
+  :root { --h-nav: 48px; --fs-l1: 72px; --fs-t1: 28px; --fs-t2: 24px; --fs-t3: 24px; }
+  .nav-meta { display: none; }
+  .nav-brand span { font-size: 14px; }
+  .nav-links a { height: var(--h-nav); padding: 0 10px; font-size: 12px; }
+  .hero-grid { grid-template-columns: 1fr; gap: var(--sp-5); padding: 20px 16px; }
+  .hero-id { gap: var(--sp-3); }
+  .seal { width: 64px; height: 70px; }
+  .hero-sub { max-width: none; }
+  .hero-meta { padding: 10px 16px; }
+  .hero-rate { justify-content: center; gap: var(--sp-4); }
+  .ring { width: 190px; height: 190px; }
+  .rate-num span { font-size: 22px; }
+  .hero-score { min-width: 0; }
+  .score-line { font-size: 24px; }
+  .kpis { gap: var(--sp-2); }
+  .kpi { padding: 14px 14px 12px; }
+  .kpi .v { font-size: 24px; }
+  .kpi .v.name { font-size: 16px; }
+  .sec { margin-top: var(--sp-6); }
+  .sec-head { flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+  .sec-title { width: 100%; }
+  .sec-title h2 { white-space: nowrap; }
+  .sec-ctl { width: 100%; justify-content: flex-end; }
+  .sec-ctl .sel { flex: 1; min-width: 0; }
+  .sec-ctl .sel select { width: 100%; max-width: none; height: 40px; }
+  .idx { padding-right: var(--sp-2); }
+  .form-strip { grid-template-columns: repeat(10, 1fr); }
+  .podium { gap: var(--sp-2); }
+  .pod, .pod.p1 { padding: 14px 16px; gap: var(--sp-2); }
+  .pod-rate { font-size: 26px; }
+  .board thead { display: none; }
+  .board tbody tr {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 14px;
-    margin: 26px 0 30px;
-  }
-  .card {
-    background: linear-gradient(160deg, rgba(255,255,255,0.045), rgba(255,255,255,0.012));
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 18px 20px;
-  }
-  .card .label { color: var(--muted); font-size: 12px; letter-spacing: 0.14em; }
-  .card .value { font-size: 30px; font-weight: 650; margin-top: 8px; font-variant-numeric: tabular-nums; }
-  .card .value small { font-size: 14px; color: var(--muted); font-weight: 400; margin-left: 6px; }
-  .card .value.win { color: var(--win); }
-  .card .value.gold { color: var(--gold); }
-
-  section { margin-bottom: 34px; }
-  h2 {
-    font-size: 13px;
-    letter-spacing: 0.24em;
-    color: var(--muted);
-    font-weight: 600;
-    margin: 0 0 14px;
-    text-transform: uppercase;
-  }
-
-  .panel {
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    overflow: hidden;
-  }
-
-  table { width: 100%; border-collapse: collapse; }
-  th, td { padding: 14px 16px; text-align: left; font-size: 14px; }
-  th {
-    font-size: 11px;
-    letter-spacing: 0.16em;
-    color: var(--muted);
-    font-weight: 600;
-    background: rgba(255, 255, 255, 0.02);
-    border-bottom: 1px solid var(--line);
-    white-space: nowrap;
-  }
-  tbody tr { border-bottom: 1px solid rgba(30, 45, 71, 0.55); }
-  tbody tr:last-child { border-bottom: none; }
-  tbody tr:hover { background: rgba(200, 170, 110, 0.045); }
-  td.num { font-variant-numeric: tabular-nums; color: var(--muted); }
-  .rank {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 26px; height: 26px; border-radius: 8px;
-    font-size: 12px; font-weight: 600; color: var(--muted);
-    border: 1px solid var(--line);
-  }
-  .rank.top1 { color: #12100a; background: linear-gradient(160deg, #f0d28a, #c8aa6e); border-color: transparent; }
-  .name { font-weight: 600; letter-spacing: 0.01em; }
-  .rate { display: flex; align-items: center; gap: 10px; min-width: 160px; }
-  .rate .pct { font-variant-numeric: tabular-nums; font-weight: 600; width: 52px; }
-  .bar { flex: 1; height: 6px; border-radius: 99px; background: rgba(255,255,255,0.07); overflow: hidden; }
-  .bar > i {
-    display: block; height: 100%; border-radius: 99px;
-    background: linear-gradient(90deg, #2f8f66, var(--win));
-  }
-  .dots { display: flex; gap: 4px; }
-  .score {
-    display: inline-block;
-    min-width: 44px;
-    font-variant-numeric: tabular-nums;
-    font-weight: 600;
-    color: var(--gold-soft);
-  }
-  .dot {
-    width: 9px; height: 9px; border-radius: 50%;
-    background: rgba(255,255,255,0.12);
-  }
-  .dot.w { background: var(--win); }
-  .dot.l { background: var(--lose); }
-
-  .match-list { max-height: 420px; overflow-y: auto; }
-  .match-row {
-    display: grid;
-    grid-template-columns: 110px 60px 1fr 64px;
-    gap: 12px;
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    gap: 3px var(--sp-3);
     align-items: center;
-    padding: 12px 18px;
-    border-bottom: 1px solid rgba(30, 45, 71, 0.5);
-    font-size: 13px;
-  }
-  .match-row:last-child { border-bottom: none; }
-  .match-row .res { font-weight: 600; }
-  .match-row .res.w { color: var(--win); }
-  .match-row .res.l { color: var(--lose); }
-  .match-row .time { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
-  .match-row .lineup { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-  .empty {
-    padding: 48px 24px;
-    text-align: center;
-    color: var(--muted);
-    line-height: 2;
-  }
-  .empty code {
-    background: rgba(255,255,255,0.06);
-    padding: 2px 8px;
-    border-radius: 6px;
-    color: var(--gold-soft);
-    font-family: Consolas, monospace;
-  }
-  .note { margin-top: 10px; color: #5f6f88; font-size: 12px; line-height: 1.8; }
-  .scroll-hint { color: #5f6f88; font-size: 12px; margin-top: 8px; }
-
-  .review-head {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 14px;
-  }
-  .review-head h2 { margin: 0; }
-  select {
-    background: #0d1424;
-    color: var(--text);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 8px 12px;
-    font-size: 13px;
-    font-family: inherit;
-    max-width: 100%;
-    outline: none;
-  }
-  select:focus { border-color: rgba(200, 170, 110, 0.6); }
-  .chart-wrap { padding: 16px 12px 4px; }
-  .chart-wrap svg { display: block; width: 100%; height: auto; }
-  .chart-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px;
-    padding: 4px 18px 14px;
-    font-size: 12px;
-    color: var(--muted);
-  }
-  .chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
-  .chart-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
-  .review-stats {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 10px;
-    padding: 0 18px 16px;
-  }
-  .review-stats div {
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 10px 12px;
-  }
-  .review-stats span { display: block; color: var(--muted); font-size: 11px; letter-spacing: 0.1em; margin-bottom: 6px; }
-  .review-stats b { font-size: 17px; font-variant-numeric: tabular-nums; font-weight: 600; }
-  .review-stats b.win { color: var(--win); }
-  .review-stats b.lose { color: var(--lose); }
-  .mini-table th, .mini-table td { padding: 9px 12px; font-size: 13px; }
-  .mini-table td.num2 { font-variant-numeric: tabular-nums; color: var(--gold-soft); }
-  .mini-table td.num2 small { color: var(--muted); }
-  .mini-table .champ { color: var(--muted); font-size: 11px; font-weight: 400; }
-  .lineups {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    padding: 4px 18px 16px;
-  }
-  .lu-col {
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid var(--line);
-    border-radius: 12px;
     padding: 12px 14px;
+    border-bottom: 1px solid var(--line-soft);
   }
-  .lu-title { font-size: 11px; letter-spacing: 0.14em; margin-bottom: 8px; }
-  .lu-title.win { color: var(--win); }
-  .lu-title.lose { color: var(--lose); }
-  .lu-col ul { list-style: none; margin: 0; padding: 0; }
-  .lu-col li {
-    padding: 7px 0;
-    border-bottom: 1px solid rgba(30, 45, 71, 0.45);
-  }
-  .lu-col li:last-child { border-bottom: none; }
-  .lu-main { display: flex; align-items: center; gap: 8px; }
-  .lu-pos {
-    font-size: 10px;
-    color: var(--muted);
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    padding: 0 5px;
-    white-space: nowrap;
-    flex: none;
-  }
-  .lu-main b { font-weight: 600; font-size: 13px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .lu-main b.win { color: var(--gold-soft); }
-  .lu-main b.lose { color: #d9b6b6; }
-  .lu-rank {
-    font-size: 11px;
-    color: var(--gold);
-    border: 1px solid rgba(200, 170, 110, 0.35);
-    background: rgba(200, 170, 110, 0.08);
-    border-radius: 999px;
-    padding: 1px 8px;
-    white-space: nowrap;
-  }
-  .lu-name { color: var(--muted); font-size: 12px; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ev-list { max-height: 320px; overflow-y: auto; border-top: 1px solid var(--line); }
-  .ev-row {
-    display: grid;
-    grid-template-columns: 56px 84px 1fr;
-    gap: 10px;
-    align-items: center;
-    padding: 9px 18px;
-    font-size: 13px;
-    border-bottom: 1px solid rgba(30, 45, 71, 0.5);
-  }
-  .ev-row:last-child { border-bottom: none; }
-  .ev-row .t { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .ev-row .k {
-    font-size: 11px;
-    padding: 2px 6px;
-    border-radius: 6px;
-    text-align: center;
-    border: 1px solid var(--line);
-    color: var(--muted);
-    white-space: nowrap;
-  }
-  .ev-row .k.ours { color: var(--win); border-color: rgba(62, 207, 142, 0.45); }
-  .ev-row .k.theirs { color: var(--lose); border-color: rgba(239, 91, 91, 0.45); }
-  .ev-row .d { color: var(--text); overflow: hidden; text-overflow: ellipsis; }
-  .sub-title {
-    padding: 14px 18px 4px;
-    font-size: 11px;
-    letter-spacing: 0.16em;
-    color: var(--muted);
-    text-transform: uppercase;
-    border-top: 1px solid var(--line);
-  }
+  .board tbody td { padding: 0; border: 0; overflow: visible; }
+  .board tbody td.c-rank { grid-column: 1; grid-row: 1 / span 3; align-self: start; }
+  .board tbody td.c-name { grid-column: 2 / -1; grid-row: 1; }
+  .board tbody td.c-name .pname { max-width: none; }
+  .board tbody td.c-games { grid-column: 2; grid-row: 2; text-align: left; }
+  .board tbody td.c-score { grid-column: 3; grid-row: 2; text-align: right; }
+  .board tbody td.c-rate { grid-column: 2 / -1; grid-row: 3; }
+  .board tbody td.c-dots { display: block; grid-column: 2 / -1; grid-row: 4; }
+  .board tbody td.c-games::before,
+  .board tbody td.c-score::before { font-size: 11px; color: var(--fg-3); margin-right: 4px; }
+  .board tbody td.c-games::before { content: "场次"; }
+  .board tbody td.c-score::before { content: "评分"; }
+  .board tbody td.c-wl { display: none; }
+  .board tbody td.c-name .av { display: none; }
+  .rate-cell { min-width: 0; }
+  .lu { grid-template-columns: 1fr 32px 1fr; gap: var(--sp-2); }
+  .lu-row { display: grid; grid-template-columns: 34px minmax(0, 1fr); grid-template-rows: auto auto; gap: 3px 8px; height: auto; padding: 6px 0; align-items: center; }
+  .lu-row .av { grid-column: 1; grid-row: 1 / span 2; align-self: center; }
+  .lu-main { grid-column: 2; grid-row: 1; }
+  .lu-rank { grid-column: 2; grid-row: 2; justify-self: start; }
+  .lu-name, .lu-kda, .lu-pos { display: none; }
+  .av { width: 34px; height: 34px; }
+  .av.sm { width: 28px; height: 28px; }
+  .lu-champ { font-size: 13px; }
+  .vs { padding-top: 24px; }
+  .vs-badge { font-size: 11px; padding: 2px 4px; }
+  .chart { padding: 6px 6px 2px; }
+  .chart-head { padding: 12px 14px; }
+  .stat .v { font-size: 22px; }
+  .steal { padding: 14px 16px; gap: var(--sp-3); }
+  .steal-title { font-size: 20px; }
+  .steal-time { font-size: 20px; }
+  .heat { padding: 14px 10px; }
+  .heat table th { padding: 4px; font-size: 11px; }
+  .heat td { padding: 2px; }
+  .heat td:first-child { width: 96px; padding-left: 2px; }
+  .heat .who { gap: 6px; font-size: 11px; }
+  .heat .hcell { padding: 4px 5px; }
+  .heat .hcell b { display: block; font-size: 11px; }
+  .heat .hcell small { display: block; margin-left: 0; font-size: 11px; }
+  .events { padding: 4px 14px 14px; }
+  .ev-group::before { left: 56px; }
+  .ev-row { grid-template-columns: 40px 24px 1fr; gap: 8px; }
+  .mrow { grid-template-columns: 3px 1fr auto; grid-template-rows: auto auto; gap: 2px 10px; height: auto; padding: 10px 14px 10px 0; }
+  .mrow .band { grid-row: 1 / 3; }
+  .mrow .mt { grid-column: 2; grid-row: 1; }
+  .mrow .res { grid-column: 3; grid-row: 1; justify-content: flex-end; }
+  .mrow .lu-txt { grid-column: 2 / -1; grid-row: 2; padding-right: 0; font-size: 11px; }
+  .mrow .dur { display: none; }
+  .toast { left: 16px; right: 16px; bottom: 76px; }
+  .to-top { right: 16px; bottom: 16px; }
+  .note { margin-top: var(--sp-6); }
+}
+@media (max-width: 479px) {
+  .ring { width: 184px; height: 184px; }
+  .hero-score { width: 100%; }
+  .nav-in { gap: var(--sp-3); }
+  .nav-brand span { font-size: 13px; letter-spacing: .06em; }
+  .nav-links a { padding: 0 7px; font-size: 11px; }
+  .kpi .k { letter-spacing: .16em; }
+  .crit { padding: 16px; }
+  .crit-cols { grid-template-columns: 1fr; gap: var(--sp-3); }
+  .ev-row { grid-template-columns: 36px 22px 1fr; }
+  .ev-group::before { left: 50px; }
+}
+@media (max-width: 374px) {
+  .hero-rate { flex-direction: column; align-items: center; }
+}
 
-  /* ---------- 明星球：抢龙 / 争夺标签 ---------- */
-  .sb-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    padding: 10px 18px 16px;
+/* ===== 22. 动效降级 ===== */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
   }
-  .sb-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 12px;
-    border-radius: 999px;
-    background: var(--bg-soft);
-    border: 1px solid var(--line);
-    font-size: 12px;
-  }
-  .sb-badge {
-    font-size: 11px;
-    font-weight: 700;
-    padding: 1px 7px;
-    border-radius: 5px;
-    letter-spacing: 0.05em;
-  }
-  .sb-steal { border-color: rgba(200, 170, 110, 0.6); background: rgba(200, 170, 110, 0.12); }
-  .sb-steal .sb-badge { background: var(--gold); color: #1a1206; }
-  .sb-teamfight { border-color: rgba(160, 107, 214, 0.5); background: rgba(160, 107, 214, 0.1); }
-  .sb-teamfight .sb-badge { background: #a06bd6; color: #fff; }
-  .sb-contest { border-color: rgba(224, 163, 58, 0.45); background: rgba(224, 163, 58, 0.08); }
-  .sb-contest .sb-badge { background: #e0a33a; color: #1a1206; }
-  .sb-monster { color: var(--text); font-weight: 600; }
-  .sb-time { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .sb-who.ours { color: var(--win); }
-  .sb-who.theirs { color: var(--muted); }
-  .sb-empty { padding: 12px 18px 18px; color: var(--muted); font-size: 13px; }
-
-  /* ---------- 锐评 ---------- */
-  .crit-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 14px;
-  }
-  .crit-card {
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    padding: 18px 20px;
-  }
-  .crit-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 10px;
-  }
-  .crit-name { font-weight: 600; font-size: 15px; }
-  .crit-meta { color: var(--muted); font-size: 11px; margin-top: 4px; line-height: 1.6; }
-  .crit-badge {
-    flex: none;
-    font-size: 10px;
-    letter-spacing: 0.12em;
-    color: var(--gold);
-    border: 1px solid rgba(200, 170, 110, 0.35);
-    background: rgba(200, 170, 110, 0.08);
-    border-radius: 999px;
-    padding: 2px 9px;
-    white-space: nowrap;
-  }
-  .crit-pending { color: #e0a33a; margin-left: 6px; }
-  .crit-summary {
-    margin: 0 0 14px;
-    font-size: 14px;
-    line-height: 1.7;
-    color: var(--gold-soft);
-  }
-  .crit-block { margin-bottom: 10px; }
-  .crit-block h4 {
-    margin: 0 0 6px;
-    font-size: 11px;
-    letter-spacing: 0.14em;
-    color: var(--muted);
-    font-weight: 600;
-  }
-  .crit-block.weakness h4 { color: #ef9a9a; }
-  .crit-block.strength h4 { color: var(--win); }
-  .crit-block ul { margin: 0; padding-left: 18px; }
-  .crit-block li { font-size: 13px; line-height: 1.7; color: var(--text); }
-  .crit-evidence {
-    border-top: 1px solid var(--line);
-    padding-top: 10px;
-    color: #5f6f88;
-    font-size: 11px;
-    line-height: 1.7;
-  }
-
-  /* ---------- 可折叠区块 ---------- */
-  h2.sec-head { display: flex; align-items: center; }
-  .review-head h2.sec-head { flex: 1; min-width: 0; }
-  .sec-toggle {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    padding: 10px 16px;
-    border: 1px solid rgba(200, 170, 110, 0.5);
-    border-radius: 10px;
-    background: linear-gradient(160deg, rgba(200, 170, 110, 0.16), rgba(200, 170, 110, 0.05));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-    cursor: pointer;
-    color: var(--gold-soft);
-    font: inherit;
-    letter-spacing: inherit;
-    text-transform: inherit;
-  }
-  .sec-toggle:hover { border-color: var(--gold); background: rgba(200, 170, 110, 0.22); }
-  .sec-toggle:active { transform: translateY(1px); }
-  .sec-toggle .chev { margin-left: auto; font-size: 10px; color: var(--gold); transition: transform 0.18s ease; }
-  section.is-folded .sec-toggle .chev { transform: rotate(-90deg); }
-  section.is-folded > .sec-body { display: none; }
-  section.is-folded h2.sec-head { margin-bottom: 0; }
-  .sec-toggle:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
-
-  @media (max-width: 760px) {
-    body { padding: 22px 14px 48px; }
-    h1 { font-size: 26px; }
-    .cards { grid-template-columns: 1fr; }
-    .hide-sm { display: none; }
-    .rate { min-width: 120px; }
-    .review-stats { grid-template-columns: repeat(2, 1fr); }
-    .ev-row { grid-template-columns: 52px 70px 1fr; }
-    .match-row { grid-template-columns: 1fr 70px; }
-    .match-row .time { display: none; }
-    .crit-grid { grid-template-columns: 1fr; }
-  }
+  .pulse, .chart .pulse-ring, .nav.is-loading .nav-progress { animation: none !important; }
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div class="kicker">League of Legends · Ranked Flex</div>
-    <h1>灵活组排 · 五人车胜率</h1>
-    <div class="sub">仅统计名单内恰好 5 人同队、队列为灵活组排（queueId 440）的对局。</div>
-    <div class="chips" id="chips"></div>
-  </header>
+<header class="nav" id="nav">
+  <div class="nav-in">
+    <a class="nav-brand" href="#hero" aria-label="回到概览">
+      <svg viewBox="0 0 22 24" aria-hidden="true">
+        <path d="M11 1 21 6.5v11L11 23 1 17.5v-11z" fill="rgba(200,170,110,.10)" stroke="#C8AA6E" stroke-width="1.2"/>
+        <circle cx="11" cy="8" r="1.4" fill="#F0E6D2"/>
+        <circle cx="7" cy="12.5" r="1.2" fill="#C8AA6E"/>
+        <circle cx="15" cy="12.5" r="1.2" fill="#C8AA6E"/>
+        <circle cx="8.6" cy="17" r="1.1" fill="#0AC8B9"/>
+        <circle cx="13.4" cy="17" r="1.1" fill="#0AC8B9"/>
+      </svg>
+      <span>五人车战报</span>
+    </a>
+    <nav class="nav-links" aria-label="分段导航">
+      <a href="#hero" class="is-active">概览</a>
+      <a href="#players">玩家榜</a>
+      <a href="#critique">锐评</a>
+      <a href="#review">复盘</a>
+      <a href="#matches">明细</a>
+    </nav>
+    <div class="nav-meta"><i class="pulse" aria-hidden="true"></i><span id="navMeta">—</span></div>
+  </div>
+  <div class="nav-progress" aria-hidden="true"></div>
+</header>
 
+<main class="wrap">
+  <div class="banner" id="banner" role="status" hidden></div>
   <div id="app"></div>
+  <details class="note" id="note"></details>
+</main>
 
-  <div class="note" id="note"></div>
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6.4"/><path d="M5.2 8.2l2 2 3.6-4"/></svg>
+  <span id="toastMsg"></span>
 </div>
+<button class="to-top" id="toTop" type="button" aria-label="返回顶部">
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg>
+</button>
 
 <script src="data.js"></script>
 <script>
-/* ---------- 折叠状态：模块级，boot() 重渲染后保持；不做持久化 ---------- */
-const folded = { players: false, critique: false, review: false, matches: false };
+(function () {
+  'use strict';
 
-/* 事件委托挂在常驻的 #app 上，只绑定一次 */
-function bindFold() {
-  const app = document.getElementById('app');
-  app.addEventListener('click', (e) => {
-    const btn = e.target.closest('.sec-toggle');
-    if (!btn) return;
-    const key = btn.dataset.fold;
-    folded[key] = !folded[key];
-    btn.closest('section').classList.toggle('is-folded', folded[key]);
-    btn.setAttribute('aria-expanded', String(!folded[key]));
-  });
-}
+  /* ---------- 折叠状态：模块级，boot() 重渲染后保持 ---------- */
+  var NARROW = window.matchMedia('(max-width: 1023px)').matches;
+  var folded = { players: false, critique: true, review: NARROW, matches: true };
 
-function boot() {
-  const data = window.LOL_DATA;
-  const app = document.getElementById('app');
-  const chips = document.getElementById('chips');
-  const note = document.getElementById('note');
+  var bootN = 0;
+  var matchesLimit = 20;
+  var critOpen = false;
+  var reviewList = [];
+  var reviewIdx = 0;
+  var eventsAll = false;
 
-  const fmtDate = (ts) => {
-    if (!ts) return '—';
-    const d = new Date(ts);
-    const p = (n) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-  };
-  const fmtDateTime = (ts) => {
-    if (!ts) return '—';
-    const d = new Date(ts);
-    const p = (n) => String(n).padStart(2, '0');
-    return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-  };
-  const fmtDur = (sec) => {
-    if (!sec) return '—';
-    const m = Math.floor(sec / 60);
-    const s = Math.floor(sec % 60);
-    return `${m}:${String(s).padStart(2, '0')}`;
-  };
-  const pct = (v) => (v * 100).toFixed(1) + '%';
-  const escapeHtml = (v) =>
-    String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-  if (!data || !data.players) {
-    app.innerHTML =
-      '<div class="panel"><div class="empty">还没有数据。<br>请先登录游戏客户端，然后运行 <code>node fetch.mjs</code> 生成 data.js，再刷新本页。</div></div>';
-    return;
-  }
-
-  const s = data.summary || {};
-  chips.innerHTML = [
-    ['名单人数', `${data.players.length} 人`],
-    ['时间范围', `${fmtDate(s.firstGame)} ~ ${fmtDate(s.lastGame)}`],
-    ['数据来源', data.source || '—'],
-    ['候选对局', `${data.scanned} 场`],
-    ['部署后增量', `${data.deltaGames || 0} 场`],
-    ['生成时间', fmtDateTime(new Date(data.generatedAt).getTime())],
-  ]
-    .map(([k, v]) => `<span class="chip">${k} · <b>${v}</b></span>`)
-    .join('');
-
-  const cards = `
-    <div class="cards">
-      <div class="card">
-        <div class="label">五人组排对局</div>
-        <div class="value">${s.games || 0}<small>场</small></div>
-      </div>
-      <div class="card">
-        <div class="label">胜 / 负</div>
-        <div class="value"><span class="win">${s.wins || 0}</span><small>/ ${s.losses || 0}</small></div>
-      </div>
-      <div class="card">
-        <div class="label">团队胜率</div>
-        <div class="value gold">${s.games ? pct(s.winRate || 0) : '—'}</div>
-      </div>
-    </div>`;
-
-  const rows = data.players
-    .map((p, i) => {
-      const dots = (p.recent || []).map((w) => `<span class="dot ${w ? 'w' : 'l'}"></span>`).join('');
-      return `<tr>
-        <td><span class="rank ${i === 0 && p.games ? 'top1' : ''}">${i + 1}</span></td>
-        <td class="name">${p.name}</td>
-        <td class="num">${p.games}</td>
-        <td class="num">${p.wins}</td>
-        <td class="num hide-sm">${p.losses}</td>
-        <td>
-          <div class="rate">
-            <span class="pct">${p.games ? pct(p.winRate) : '—'}</span>
-            <span class="bar"><i style="width:${(p.winRate * 100).toFixed(1)}%"></i></span>
-          </div>
-        </td>
-        <td><span class="score">${p.games ? (p.avgScore || 0).toFixed(1) : '—'}</span></td>
-        <td class="hide-sm"><div class="dots">${dots || '<span class="dot"></span>'}</div></td>
-      </tr>`;
-    })
-    .join('');
-
-  const table = `
-    <section class="${folded.players ? 'is-folded' : ''}">
-      <h2 class="sec-head"><button type="button" class="sec-toggle" data-fold="players" aria-expanded="${!folded.players}">玩家胜率<span class="chev">▾</span></button></h2>
-      <div class="sec-body">
-        <div class="panel">
-          <table>
-            <thead>
-              <tr>
-                <th>#</th><th>玩家</th><th>场次</th><th>胜</th><th class="hide-sm">负</th><th>胜率</th><th>平均评分</th><th class="hide-sm">最近 10 场</th>
-              </tr>
-            </thead>
-            <tbody>${rows}</tbody>
-          </table>
-        </div>
-      </div>
-    </section>`;
-
-  /* ---------- 锐评：基于历史对局数据，仅在拉取到新对局时由 GLM 生成 ---------- */
-  const reviews = data.reviews || {};
-  const REVIEW_MIN = data.reviewMinGames || 7;
-  const critList = (arr) =>
-    arr && arr.length ? `<ul>${arr.map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul>` : '';
-
-  let critiqueSection = '';
-  if (Object.keys(reviews).length) {
-    const critCards = data.players
-      .filter((p) => reviews[p.name])
-      .map((p) => {
-        const r = reviews[p.name];
-        const pending = r.pendingGames
-          ? `<span class="crit-pending">另有 ${r.pendingGames} 场待分析</span>`
-          : '';
-        return `<article class="crit-card">
-          <div class="crit-head">
-            <div>
-              <div class="crit-name">${escapeHtml(p.name)}</div>
-              <div class="crit-meta">${p.games} 场 · ${p.games ? pct(p.winRate) : '—'} 胜率 · 基于 ${
-                r.basedGames || p.games
-              } 场 · ${r.updatedAt ? fmtDateTime(new Date(r.updatedAt).getTime()) : '—'} ${pending}</div>
-            </div>
-            <span class="crit-badge">${escapeHtml(r.model || 'AI')} 锐评</span>
-          </div>
-          <p class="crit-summary">${escapeHtml(r.summary)}</p>
-          ${r.weaknesses && r.weaknesses.length ? `<div class="crit-block weakness"><h4>待改进</h4>${critList(r.weaknesses)}</div>` : ''}
-          ${r.strengths && r.strengths.length ? `<div class="crit-block strength"><h4>优点</h4>${critList(r.strengths)}</div>` : ''}
-          ${r.advice && r.advice.length ? `<div class="crit-block advice"><h4>建议</h4>${critList(r.advice)}</div>` : ''}
-          ${r.evidence && r.evidence.length ? `<div class="crit-evidence">数据依据：${r.evidence.map(escapeHtml).join('；')}</div>` : ''}
-        </article>`;
-      })
-      .join('');
-
-    const skipped = data.players.filter((p) => !reviews[p.name] && (p.games || 0) < REVIEW_MIN);
-    const skippedNote = skipped.length
-      ? `<div class="scroll-hint">以下玩家场次不足 ${REVIEW_MIN} 场，暂不锐评：${skipped
-          .map((p) => `${escapeHtml(p.name)}（${p.games} 场）`)
-          .join('、')}</div>`
-      : '';
-
-    if (critCards) {
-      critiqueSection = `<section class="${folded.critique ? 'is-folded' : ''}">
-        <h2 class="sec-head"><button type="button" class="sec-toggle" data-fold="critique" aria-expanded="${!folded.critique}">锐评<span class="chev">▾</span></button></h2>
-        <div class="sec-body">
-          <div class="crit-grid">${critCards}</div>
-          ${skippedNote}
-        </div>
-      </section>`;
-    }
-  }
-
-  const matches = (data.matches || [])
-    .map(
-      (m) => `<div class="match-row">
-        <span>${fmtDateTime(m.creation)}</span>
-        <span class="res ${m.win ? 'w' : 'l'}">${m.win ? '胜利' : '失败'}</span>
-        <span class="lineup" title="${(m.lineup || []).join('、')}">${(m.lineup || []).join('、')}</span>
-        <span class="time">${fmtDur(m.duration)}</span>
-      </div>`
-    )
-    .join('');
-
-  const matchSection = data.matches && data.matches.length
-    ? `<section class="${folded.matches ? 'is-folded' : ''}">
-        <h2 class="sec-head"><button type="button" class="sec-toggle" data-fold="matches" aria-expanded="${!folded.matches}">对局明细<span class="chev">▾</span></button></h2>
-        <div class="sec-body">
-          <div class="panel match-list">${matches}</div>
-          <div class="scroll-hint">共 ${data.matches.length} 场，按时间倒序。</div>
-        </div>
-      </section>`
-    : '';
-
-  /* ---------- 对局复盘：经济曲线 + 三类事件 ---------- */
-  const MONSTER_LABEL = { DRAGON: '小龙', ELDER_DRAGON: '远古龙', BARON_NASHOR: '大龙', RIFTHERALD: '峡谷先锋', HORDE: '虚空巢虫' };
-  const TOWER_LABEL = { OUTER_TURRET: '外塔', INNER_TURRET: '二塔', BASE_TURRET: '高地塔', NEXUS_TURRET: '门牙塔' };
-  const LANE_LABEL = { TOP_LANE: '上路', MID_LANE: '中路', BOT_LANE: '下路' };
-  const kfmt = (v) => (v >= 0 ? '+' : '−') + (Math.abs(v) / 1000).toFixed(1) + 'k';
-  const fmtClock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
-
-  const reviewMatches = (data.matches || []).filter(
-    (m) => m.timeline && Array.isArray(m.timeline.frames) && m.timeline.frames.length
-  );
-
-  function participant(m, pid) {
-    return (m.participants || []).find((p) => p.pid === pid) || null;
-  }
-  function pidName(m, pid) {
-    const p = participant(m, pid);
-    if (!p) return '未知';
-    if (p.tracked) return p.name;
-    return p.champName ? `对手·${p.champName}` : '对手';
-  }
-  function pidClass(m, pid) {
-    const p = participant(m, pid);
-    if (!p || m.teamId == null) return '';
-    return p.team === m.teamId ? 'ours' : 'theirs';
-  }
-  function goldSeries(m) {
-    return (m.timeline.frames || []).map((f) => {
-      let d = 0;
-      (m.participants || []).forEach((p, i) => {
-        d += (p.team === m.teamId ? 1 : -1) * (f.g[i] || 0);
-      });
-      return { t: f.t, d };
+  /* ---------- 格式化 ---------- */
+  var escapeHtml = function (v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
+  };
+  var p2 = function (n) { return String(n).padStart(2, '0'); };
+  function fmtDate(ts) {
+    if (!ts) return '—';
+    var d = new Date(ts);
+    return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  }
+  function fmtShort(ts) {
+    if (!ts) return '—';
+    var d = new Date(ts);
+    return p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  }
+  function fmtDateTime(ts) {
+    if (!ts) return '—';
+    var d = new Date(ts);
+    return p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+  }
+  function fmtDur(sec) {
+    if (!sec) return '—';
+    var m = Math.floor(sec / 60);
+    var s = Math.floor(sec % 60);
+    return m + ':' + p2(s);
+  }
+  function fmtClock(sec) {
+    return Math.floor(sec / 60) + ':' + p2(Math.floor(sec % 60));
+  }
+  function pct(v) { return (v * 100).toFixed(1) + '%'; }
+  function kfmt(v) {
+    return (v >= 0 ? '+' : '−') + (Math.abs(v) / 1000).toFixed(1) + 'k';
+  }
+  function nameParts(name) {
+    var n = String(name || '');
+    var i = n.lastIndexOf('#');
+    return i > 0 ? { main: n.slice(0, i), tag: n.slice(i) } : { main: n, tag: '' };
+  }
+  function initialOf(name) {
+    var main = nameParts(name).main.replace(/^SWZ丶/, '');
+    return main ? main.charAt(0) : '?';
+  }
+  function hueOf(seed) {
+    return (Math.abs(Number(seed) || 0) * 37) % 360;
+  }
+  function rankShort(rank) {
+    if (!rank) return '未定级';
+    return String(rank).split(' ').slice(0, 2).join(' ');
+  }
+  function avatar(p, cls) {
+    var champ = p && p.champ;
+    var hasChamp = champ != null && isFinite(Number(champ));
+    var name = (p && p.champName) || '';
+    var h = hasChamp ? hueOf(champ) : hueOf((name || '').charCodeAt(0));
+    var img = hasChamp
+      ? '<img src="https://cdn.communitydragon.org/latest/champion/' + Math.trunc(Number(champ)) + '/square" alt="" loading="lazy" decoding="async" onerror="this.remove()">'
+      : '';
+    return '<span class="av ' + (cls || '') + '" style="--av-h:' + h + '"><i>' + escapeHtml(name.charAt(0) || '?') + '</i>' + img + '</span>';
   }
 
-  function buildChart(m) {
-    const series = goldSeries(m);
-    if (!series.length) return '';
-    const W = 900, H = 250, L = 54, R = 16, T = 14, B = 26;
-    const dur = Math.max(series[series.length - 1].t, 60);
-    const maxAbs = Math.max(1200, ...series.map((p) => Math.abs(p.d)));
-    const step = Math.max(500, Math.ceil(maxAbs / 4 / 500) * 500);
-    const top = step * 4;
-    const X = (t) => L + (t / dur) * (W - L - R);
-    const Y = (v) => T + ((top - v) / (top * 2)) * (H - T - B);
+  /* ---------- Hero ---------- */
+  function heroHTML(data) {
+    var s = data.summary || {};
+    var games = s.games || 0;
+    var wins = s.wins || 0;
+    var losses = s.losses || 0;
+    var wr = games ? (s.winRate || 0) : 0;
+    var offset = (615.75 * (1 - wr)).toFixed(2);
+    var recent = (data.matches || []).slice(0, 10);
+    var rw = recent.filter(function (m) { return m.win; }).length;
+    var rl = recent.length - rw;
+    var totalDur = (data.matches || []).reduce(function (a, m) { return a + (m.duration || 0); }, 0);
+    var avgDur = games ? Math.round(totalDur / games) : 0;
+    var form = recent.length
+      ? recent.map(function (m) {
+          return '<span class="fb ' + (m.win ? 'w' : 'l') + '">' + (m.win ? '胜' : '负') + '</span>';
+        }).join('')
+      : new Array(10).join('<span class="fb"></span>') + '<span class="fb"></span>';
+    var seasonYear = data.seasonStart ? String(data.seasonStart).slice(0, 4) : String(new Date().getFullYear());
+    var skipped = (data.skippedRemake || 0) + (data.skippedNotFive || 0);
 
-    let grid = '';
-    for (let i = -4; i <= 4; i++) {
-      const v = step * i;
-      grid += `<line x1="${L}" y1="${Y(v).toFixed(1)}" x2="${W - R}" y2="${Y(v).toFixed(1)}" stroke="${i === 0 ? '#3a4a63' : '#1b2739'}"/>`;
-      grid += `<text x="${L - 8}" y="${(Y(v) + 4).toFixed(1)}" fill="#6b7c95" font-size="10" text-anchor="end">${
-        i === 0 ? '0' : (v > 0 ? '+' : '−') + (Math.abs(v) / 1000).toFixed(0) + 'k'
-      }</text>`;
+    return '<section class="hero anim-in" id="hero">' +
+      '<div class="hero-grid">' +
+        '<div class="hero-id">' +
+          '<svg class="seal" viewBox="0 0 88 96" aria-hidden="true">' +
+            '<defs><linearGradient id="badgeGold" x1="0" y1="0" x2="0" y2="1">' +
+              '<stop offset="0" stop-color="#F0E6D2"/><stop offset=".55" stop-color="#C8AA6E"/><stop offset="1" stop-color="#8E7038"/>' +
+            '</linearGradient></defs>' +
+            '<path d="M44 2 84 24v48L44 94 4 72V24z" fill="#0B1727" stroke="url(#badgeGold)" stroke-width="1.6"/>' +
+            '<path d="M44 11 75 28.5v39L44 85 13 67.5v-39z" fill="none" stroke="rgba(200,170,110,.30)" stroke-width="1"/>' +
+            '<path d="M44 26l6 10-6 10-6-10z" fill="#C8AA6E"/>' +
+            '<path d="M28 50l4-7 5 4-4 7z" fill="#C8AA6E" opacity=".75"/>' +
+            '<path d="M60 50l-4-7-5 4 4 7z" fill="#C8AA6E" opacity=".75"/>' +
+            '<path d="M35 66l4-7 5 3-4 7z" fill="#0AC8B9" opacity=".8"/>' +
+            '<path d="M53 66l-4-7-5 3 4 7z" fill="#0AC8B9" opacity=".8"/>' +
+            '<text x="44" y="84" text-anchor="middle" fill="#C8AA6E" font-family="Arial, sans-serif" font-size="9" letter-spacing="2">S' + escapeHtml(seasonYear.slice(2)) + '</text>' +
+          '</svg>' +
+          '<div class="hero-id-txt">' +
+            '<p class="kicker">SEASON ' + escapeHtml(seasonYear) + ' · RANKED FLEX</p>' +
+            '<h1>五人车战报</h1>' +
+            '<p class="hero-sub">仅统计名单内恰好 5 人同队、队列 440（灵活组排）的对局。</p>' +
+          '</div>' +
+        '</div>' +
+        '<div class="hero-rate">' +
+          '<div class="ring">' +
+            '<svg viewBox="0 0 216 216" role="img" aria-label="团队胜率 ' + (games ? pct(wr) : '—') + '，' + games + ' 场 ' + wins + ' 胜 ' + losses + ' 负">' +
+              '<defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">' +
+                '<stop offset="0" stop-color="#F0E6D2"/><stop offset=".5" stop-color="#C8AA6E"/><stop offset="1" stop-color="#8E7038"/>' +
+              '</linearGradient></defs>' +
+              '<circle class="ring-track" cx="108" cy="108" r="98" stroke-width="10"/>' +
+              '<circle class="ring-dash" cx="108" cy="108" r="108"/>' +
+              '<circle class="ring-val" cx="108" cy="108" r="98" stroke-dasharray="615.75" stroke-dashoffset="' + offset + '"/>' +
+            '</svg>' +
+            '<div class="ring-in">' +
+              '<div class="rate-num">' + (games ? pct(wr).replace('%', '') : '—') + (games ? '<span>%</span>' : '') + '</div>' +
+              '<div class="rate-lab">团队胜率</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="hero-score">' +
+            '<div class="score-line"><span class="w">' + (games ? wins : '—') + '</span><i>:</i><span class="l">' + (games ? losses : '—') + '</span></div>' +
+            '<div class="score-bar" aria-hidden="true"><i class="w" style="width:' + (games ? (wins / games * 100).toFixed(2) : 50) + '%"></i><i class="l"></i></div>' +
+            '<dl class="score-legend">' +
+              '<div><dt>胜</dt><dd class="num">' + wins + '</dd></div>' +
+              '<div><dt>负</dt><dd class="num">' + losses + '</dd></div>' +
+              '<div><dt>场均</dt><dd class="num">' + (avgDur ? fmtDur(avgDur) : '—') + '</dd></div>' +
+            '</dl>' +
+          '</div>' +
+        '</div>' +
+        '<div class="hero-form">' +
+          '<p class="k">近 10 场</p>' +
+          '<div class="form-strip" aria-hidden="true">' + form + '</div>' +
+          '<p class="form-sum"><b>' + rw + '</b> 胜 <b>' + rl + '</b> 负 · 左为最新一局</p>' +
+          '<p class="fresh"><i class="pulse" aria-hidden="true"></i>' + fmtDateTime(new Date(data.generatedAt).getTime()) + ' 生成 · 增量 ' + (data.deltaGames || 0) + '</p>' +
+        '</div>' +
+      '</div>' +
+      '<div class="hero-meta">' +
+        '<div class="chips" id="chips"></div>' +
+      '</div>' +
+    '</section>';
+  }
+
+  function renderChips(data) {
+    var el = document.getElementById('chips');
+    if (!el) return;
+    var s = data.summary || {};
+    var skipped = (data.skippedRemake || 0) + (data.skippedNotFive || 0);
+    var gen = data.generatedAt ? new Date(data.generatedAt).toISOString().slice(0, 16) + 'Z' : '—';
+    var chips = [
+      ['名单', (data.players || []).length + ' 人'],
+      ['覆盖', fmtShort(s.firstGame) + ' → ' + fmtShort(s.lastGame)],
+      ['来源', (data.source || '—') + ' 快照'],
+      ['候选', (data.scanned || 0) + ' 场 · 剔除 ' + skipped],
+      ['快照版本', gen]
+    ];
+    el.innerHTML = chips.map(function (c) {
+      return '<span class="chip">' + escapeHtml(c[0]) + ' <b>' + escapeHtml(c[1]) + '</b></span>';
+    }).join('');
+  }
+
+  /* ---------- KPI ---------- */
+  function kpiHTML(data) {
+    var s = data.summary || {};
+    var games = s.games || 0;
+    var players = (data.players || []).filter(function (p) { return p.games > 0; });
+    var top = players[0] || null;
+    var best = players.reduce(function (a, p) {
+      return (!a || (p.avgScore || 0) > (a.avgScore || 0)) ? p : a;
+    }, null);
+    var recent = (data.matches || []).slice(0, 10);
+    var rw = recent.filter(function (m) { return m.win; }).length;
+    var rl = recent.length - rw;
+    var last = (data.matches || [])[0];
+    var days = Math.max(1, Math.ceil(((s.lastGame || 0) - (s.firstGame || 0)) / 86400000));
+    var avg = games ? (games / days).toFixed(1) : '—';
+
+    var k1 = '<article class="kpi is-lead">' +
+      '<p class="k">对局总数</p>' +
+      '<p class="v">' + (games || '—') + (games ? '<small>场</small>' : '') + '</p>' +
+      '<p class="s">' + (games ? '覆盖 ' + days + ' 天 · 平均每天 <b>' + avg + '</b> 场' : '暂无对局') + '</p>' +
+    '</article>';
+
+    var k2 = '<article class="kpi">' +
+      '<p class="k">胜率王</p>' +
+      '<p class="v name" title="' + escapeHtml(top ? top.name : '') + '">' + escapeHtml(top ? nameParts(top.name).main : '—') + '</p>' +
+      '<p class="s">' + (top ? '<b>' + pct(top.winRate) + '</b> 胜率 · ' + top.games + ' 场 · 评分 ' + (top.avgScore || 0).toFixed(1) : '暂无对局') + '</p>' +
+    '</article>';
+
+    var k3 = '<article class="kpi">' +
+      '<p class="k">评分王</p>' +
+      '<p class="v name" title="' + escapeHtml(best ? best.name : '') + '">' + escapeHtml(best ? nameParts(best.name).main : '—') + '</p>' +
+      '<p class="s">' + (best ? '<b>' + (best.avgScore || 0).toFixed(1) + '</b> 分 · ' + best.games + ' 场 · 胜率 ' + pct(best.winRate) : '暂无评分') + '</p>' +
+    '</article>';
+
+    var k4 = '<article class="kpi">' +
+      '<p class="k">近 10 场</p>' +
+      '<p class="v"><span class="w">' + rw + '</span><span class="u">胜</span><span class="l">' + rl + '</span><span class="u">负</span></p>' +
+      '<p class="s">' + (last ? '最近一局 ' + fmtDateTime(last.creation) + ' <span class="badge ' + (last.win ? 'win' : 'lose') + '">' + (last.win ? '胜' : '负') + '</span>' : '暂无对局') + '</p>' +
+    '</article>';
+
+    return '<section class="kpis anim-in" aria-label="关键指标">' + k1 + k2 + k3 + k4 + '</section>';
+  }
+
+  /* ---------- 页尾口径 ---------- */
+  function noteHTML(data) {
+    return '<summary>统计口径与数据来源<span class="chev"></span></summary>' +
+      '<div class="lines">' +
+        '<p>统计口径：队列 = 灵活组排（queueId 440）；要求名单内恰好 5 人同队，不足 5 人的场次不计入；重开对局（时长 &lt; 5 分钟）已剔除；赛季起点 ' + escapeHtml(data.seasonStart || '未设置') + '。</p>' +
+        '<p>候选 ' + (data.scanned || 0) + ' 场，重开剔除 ' + (data.skippedRemake || 0) + ' 场，不足 5 人剔除 ' + (data.skippedNotFive || 0) + ' 场，详情获取失败 ' + (data.detailFailed || 0) + ' 场。</p>' +
+        '<p>平均评分 = 每局自算评分的均值（基准 5 分，按 KDA、伤害占比、参团率、视野、经济分速加减，满分 10）。</p>' +
+        '<p>复盘数据来自客户端 timeline 接口：经济为团队 / 个人累计总金币，补刀含野怪；事件仅保留击杀、野怪、推塔三类；阵容段位取自客户端当前灵活组排段位（非对局当时快照）。</p>' +
+        '<p>页面数据 = 部署时的全量快照 + Gist 上部署后新增的增量（要求增量基线与快照版本一致，否则只显示快照）。</p>' +
+        '<p>注意：客户端接口每个账号只返回最近约 20 场，覆盖范围以上方时间范围为准。</p>' +
+      '</div>';
+  }
+
+  /* ---------- 玩家榜 ---------- */
+  function dotsHTML(recent) {
+    var list = recent || [];
+    if (!list.length) return '<i class="dot"></i>';
+    return list.map(function (w) {
+      return '<i class="dot ' + (w ? 'w' : 'l') + '"></i>';
+    }).join('');
+  }
+  function playersSectionHTML(data) {
+    var all = data.players || [];
+    var ranked = all.filter(function (p) { return p.games > 0; });
+    var rested = all.filter(function (p) { return !p.games; });
+    var podTags = ['胜率王', '出场最多', '效率'];
+
+    var podium = '<div class="podium">' + ranked.slice(0, 3).map(function (p, i) {
+      var np = nameParts(p.name);
+      var podWins = (p.recent || []).filter(Boolean).length;
+      return '<article class="pod p' + (i + 1) + '">' +
+        '<div class="pod-top"><span class="medal">' + (i + 1) + '</span><span class="pod-tag">' + podTags[i] + '</span></div>' +
+        '<div class="pod-person">' +
+          '<span class="av lg" style="--av-h:' + hueOf(np.main.charCodeAt(0)) + '"><i>' + escapeHtml(initialOf(p.name)) + '</i></span>' +
+          '<div>' +
+            '<p class="pod-name" title="' + escapeHtml(p.name) + '">' + escapeHtml(np.main) + (np.tag ? '<span class="ptag">' + escapeHtml(np.tag) + '</span>' : '') + '</p>' +
+            '<p class="pod-meta">' + p.games + ' 场 · ' + p.wins + ' 胜 ' + p.losses + ' 负</p>' +
+          '</div>' +
+        '</div>' +
+        '<p class="pod-rate">' + pct(p.winRate).replace('%', '') + '<span>%</span></p>' +
+        '<div class="bar"><i style="width:' + (p.winRate * 100).toFixed(1) + '%"></i></div>' +
+        '<div class="pod-foot">' +
+          '<span class="dots" title="左为最近一局">' + dotsHTML(p.recent) + '</span>' +
+          '<span class="score">近 10 场 ' + podWins + ' 胜</span>' +
+        '</div>' +
+      '</article>';
+    }).join('') + '</div>';
+
+    var rows = ranked.slice(3).map(function (p, i) {
+      var np = nameParts(p.name);
+      return '<tr>' +
+        '<td class="c-rank"><span class="rank">' + (i + 4) + '</span></td>' +
+        '<td class="c-name"><span class="pcell">' +
+          '<span class="av sm" style="--av-h:' + hueOf(np.main.charCodeAt(0)) + '"><i>' + escapeHtml(initialOf(p.name)) + '</i></span>' +
+          '<span class="pname" title="' + escapeHtml(p.name) + '">' + escapeHtml(np.main) + (np.tag ? '<span class="ptag">' + escapeHtml(np.tag) + '</span>' : '') + '</span>' +
+        '</span></td>' +
+        '<td class="c-games num">' + p.games + '</td>' +
+        '<td class="c-wl num">' + p.wins + ' — ' + p.losses + '</td>' +
+        '<td class="c-rate"><div class="rate-cell"><span class="pct">' + pct(p.winRate) + '</span><span class="bar"><i style="width:' + (p.winRate * 100).toFixed(1) + '%"></i></span></div></td>' +
+        '<td class="c-score num">' + (p.games ? (p.avgScore || 0).toFixed(1) : '—') + '</td>' +
+        '<td class="c-dots"><div class="dots" title="左为最近一局">' + dotsHTML(p.recent) + '</div></td>' +
+      '</tr>';
+    }).join('');
+
+    var foot = '';
+    if (rested.length) {
+      foot = '<p class="board-foot">' +
+        '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M8 2l6 10H2z"/></svg>' +
+        '另有 ' + rested.length + ' 人本季未登场：' + rested.map(function (p) {
+          return escapeHtml(nameParts(p.name).main) + '（0 场）';
+        }).join('、') +
+      '</p>';
     }
-    for (let t = 0; t <= dur; t += 300) {
-      grid += `<line x1="${X(t).toFixed(1)}" y1="${T}" x2="${X(t).toFixed(1)}" y2="${H - B}" stroke="#151f30"/>`;
-      grid += `<text x="${X(t).toFixed(1)}" y="${H - 8}" fill="#5f6f88" font-size="10" text-anchor="middle">${Math.round(t / 60)}'</text>`;
-    }
 
-    const line = series.map((p) => `${X(p.t).toFixed(1)},${Y(p.d).toFixed(1)}`).join(' ');
-    const area = `${X(series[0].t).toFixed(1)},${Y(0).toFixed(1)} ${line} ${X(series[series.length - 1].t).toFixed(1)},${Y(0).toFixed(1)}`;
+    var body = ranked.length
+      ? podium + '<div class="panel board"><table>' +
+          '<thead><tr>' +
+            '<th style="width:56px">#</th>' +
+            '<th>玩家</th>' +
+            '<th style="width:76px">场次</th>' +
+            '<th style="width:120px">胜 / 负</th>' +
+            '<th style="width:220px">胜率</th>' +
+            '<th style="width:90px">评分</th>' +
+            '<th style="width:176px">近 10 场（左新）</th>' +
+          '</tr></thead>' +
+          '<tbody>' + rows + '</tbody>' +
+        '</table>' + foot + '</div>'
+      : '<div class="panel"><div class="empty"><h3>暂无登场玩家</h3><p>名单内的玩家本赛季还没有 5 人同队记录。</p></div></div>';
 
-    let marks = '';
-    for (const e of m.timeline.events || []) {
-      const x = X(e.t).toFixed(1);
-      if (e.type === 'CHAMPION_KILL') {
-        marks += `<circle cx="${x}" cy="${Y(0).toFixed(1)}" r="2.6" fill="${pidClass(m, e.k) === 'theirs' ? '#ef5b5b' : '#3ecf8e'}" opacity="0.85"/>`;
-      } else if (e.type === 'ELITE_MONSTER_KILL') {
-        const color = e.m === 'BARON_NASHOR' ? '#a06bd6' : e.m === 'RIFTHERALD' ? '#2bb3a3' : e.m === 'HORDE' ? '#8d7bd6' : '#e0a33a';
-        marks += `<line x1="${x}" y1="${T}" x2="${x}" y2="${H - B}" stroke="${color}" stroke-dasharray="3 3" opacity="0.55"/>`;
-      } else if (e.type === 'BUILDING_KILL') {
-        marks += `<path d="M${x},${H - B} l4.5,-7 h-9 z" fill="${e.team === m.teamId ? '#ef5b5b' : '#3ecf8e'}" opacity="0.75"/>`;
-      }
-    }
-
-    return `<div class="chart-wrap"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="团队经济差曲线">
-      <defs><linearGradient id="goldFill" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#c8aa6e" stop-opacity="0.32"/>
-        <stop offset="100%" stop-color="#c8aa6e" stop-opacity="0.02"/>
-      </linearGradient></defs>
-      ${grid}
-      <polygon points="${area}" fill="url(#goldFill)"/>
-      <polyline points="${line}" fill="none" stroke="#c8aa6e" stroke-width="1.8" stroke-linejoin="round"/>
-      ${marks}
-    </svg></div>
-    <div class="chart-legend">
-      <span><i style="background:#c8aa6e"></i>团队经济差（我方 − 对方）</span>
-      <span><i style="background:#3ecf8e"></i>我方击杀 / 推塔</span>
-      <span><i style="background:#ef5b5b"></i>对方击杀 / 被推塔</span>
-      <span><i style="background:#e0a33a"></i>野怪资源（虚竖线）</span>
-    </div>`;
+    return '<section class="sec' + (folded.players ? ' is-folded' : '') + '" id="players">' +
+      '<div class="sec-head">' +
+        '<div class="sec-title">' +
+          '<span class="idx">02</span><h2>玩家榜</h2>' +
+          '<span class="sec-sub">按胜率排序 · 同胜率场次多者优先 · 0 场不计入排名</span>' +
+        '</div>' +
+        '<button class="sec-toggle" type="button" data-fold="players" aria-expanded="' + !folded.players + '" aria-controls="playersBody">' +
+          '<span class="sec-meta">' + all.length + ' 人</span><span class="chev"></span>' +
+        '</button>' +
+      '</div>' +
+      '<div class="sec-body" id="playersBody">' + body + '</div>' +
+    '</section>';
   }
 
-  function buildStats(m) {
-    const series = goldSeries(m);
-    const last = series.length ? series[series.length - 1].d : 0;
-    const peak = series.length ? Math.max(...series.map((p) => p.d)) : 0;
-    const low = series.length ? Math.min(...series.map((p) => p.d)) : 0;
-    let ours = 0, theirs = 0;
-    for (const e of m.timeline.events || []) {
-      if (e.type !== 'CHAMPION_KILL') continue;
-      const p = participant(m, e.k);
-      if (!p) continue;
-      if (p.team === m.teamId) ours++; else theirs++;
-    }
-    return `<div class="review-stats">
-      <div><span>最终经济差</span><b class="${last >= 0 ? 'win' : 'lose'}">${kfmt(last)}</b></div>
-      <div><span>最大领先</span><b class="win">${kfmt(Math.max(peak, 0))}</b></div>
-      <div><span>最大落后</span><b class="lose">${kfmt(Math.min(low, 0))}</b></div>
-      <div><span>击杀比</span><b>${ours} : ${theirs}</b></div>
-    </div>`;
+  /* ---------- 无数据空态 ---------- */
+  function emptyState() {
+    return '<section class="hero anim-in"><div class="empty">' +
+      '<svg viewBox="0 0 56 60" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">' +
+        '<path d="M28 2 53 16v28L28 58 3 44V16z"/><path d="M20 30h16" stroke-dasharray="3 4"/>' +
+      '</svg>' +
+      '<h3>还没有战绩数据</h3>' +
+      '<p>请先登录游戏客户端，运行 <code>node fetch.mjs</code> 生成 data.js，再刷新本页。</p>' +
+    '</div></section>';
   }
 
-  const POS_ORDER = { 上单: 0, 打野: 1, 中单: 2, ADC: 3, 辅助: 4 };
-  const byPosition = (list) =>
-    [...list].sort((a, b) => (POS_ORDER[a.pos] ?? 9) - (POS_ORDER[b.pos] ?? 9));
+  /* ---------- 渲染入口 ---------- */
+  function boot() {
+    var data = window.LOL_DATA;
+    var app = document.getElementById('app');
+    var note = document.getElementById('note');
+    var y = window.scrollY;
+    var prevSel = document.getElementById('matchSelect');
+    var prevIdx = prevSel ? prevSel.value : '0';
 
-  function buildLineups(m) {
-    const all = m.participants || [];
-    const ours = byPosition(all.filter((p) => p.team === m.teamId));
-    const theirs = byPosition(all.filter((p) => p.team !== m.teamId));
-    if (!ours.length || !theirs.length) return '';
-    const cell = (p, isOurs) => `<li>
-        <div class="lu-main">
-          <span class="lu-pos">${p.pos || '未知'}</span>
-          <b class="${isOurs ? 'win' : 'lose'}">${p.champName || '未知英雄'}</b>
-          <span class="lu-rank">${p.rank || '未定级'}</span>
-        </div>
-        <div class="lu-name">${p.name || '未知玩家'}</div>
-      </li>`;
-    return `<div class="sub-title">双方阵容</div>
-      <div class="lineups">
-        <div class="lu-col"><div class="lu-title win">我方</div><ul>${ours.map((p) => cell(p, true)).join('')}</ul></div>
-        <div class="lu-col"><div class="lu-title lose">对方</div><ul>${theirs.map((p) => cell(p, false)).join('')}</ul></div>
-      </div>`;
-  }
+    app.dataset.boot = String(++bootN);
 
-  function buildPlayers(m) {
-    const ours = (m.participants || []).filter((p) => p.team === m.teamId && p.tracked);
-    if (!ours.length) return '';
-    const frames = m.timeline.frames;
-    const marks = [10, 15, 20, 25].filter((min) => frames.some((f) => f.t >= min * 60 - 30));
-    if (!marks.length) return '';
-    const frameAt = (min) => {
-      let best = frames[0];
-      for (const f of frames) {
-        if (f.t <= min * 60 + 30) best = f;
-        else break;
-      }
-      return best;
-    };
-    const head = marks.map((min) => `<th>${min}′ 经济/补刀</th>`).join('');
-    const body = ours
-      .map((p) => {
-        const idx = p.pid - 1;
-        const cells = marks
-          .map((min) => {
-            const f = frameAt(min);
-            return `<td class="num2">${((f.g[idx] || 0) / 1000).toFixed(1)}k <small>· ${f.c[idx] || 0}刀</small></td>`;
-          })
-          .join('');
-        return `<tr><td class="name">${p.name}<br /><small class="champ">${p.champName || '未知英雄'}</small></td>${cells}</tr>`;
-      })
-      .join('');
-    return `<div class="sub-title">每人经济 / 补刀</div>
-      <table class="mini-table"><thead><tr><th>玩家</th>${head}</tr></thead><tbody>${body}</tbody></table>`;
-  }
-
-  function eventDesc(m, e) {
-    if (e.type === 'CHAMPION_KILL') {
-      const assists = (e.a || []).filter((id) => id !== e.k && id !== e.v).map((id) => pidName(m, id));
-      return `${pidName(m, e.k)} 击杀 ${pidName(m, e.v)}${assists.length ? '（助攻：' + assists.join('、') + '）' : ''}`;
-    }
-    if (e.type === 'ELITE_MONSTER_KILL') {
-      const c = classifyMonster(m, e);
-      const tag = c.cls === 'steal' ? '（抢龙！）' : c.cls === 'teamfight' ? '（团战）' : c.cls === 'contest' ? '（争夺）' : '';
-      return `${pidName(m, e.k)} 拿下 ${monsterName(e)}${tag}`;
-    }
-    if (e.type === 'BUILDING_KILL') {
-      const owner = e.team === m.teamId ? '我方' : '对方';
-      const kind = e.b === 'INHIBITOR_BUILDING' ? '水晶' : TOWER_LABEL[e.tw] || '防御塔';
-      const lane = LANE_LABEL[e.lane] || '';
-      return `${owner}${lane}${kind}被摧毁（${pidName(m, e.k)} 推）`;
-    }
-    return e.type;
-  }
-
-  // 史诗怪名称（优先 subType，如远古龙）
-  function monsterName(e) {
-    return MONSTER_LABEL[e.ms] || MONSTER_LABEL[e.m] || e.m || '野怪';
-  }
-
-  // assists 方案：判定史诗怪击杀的争夺性质
-  // aSame = 助攻中与击杀者同队的人数；aEnemy = 助攻中敌方人数
-  function classifyMonster(m, e) {
-    const assists = e.a || [];
-    const killer = participant(m, e.k);
-    const killerTeam = killer ? killer.team : null;
-    let aSame = 0, aEnemy = 0;
-    for (const id of assists) {
-      const p = participant(m, id);
-      if (!p) continue;
-      if (killerTeam !== null && p.team === killerTeam) aSame++;
-      else aEnemy++;
-    }
-    const tot = aSame + aEnemy;
-    const s = tot ? aEnemy / tot : 0;
-    let cls;
-    if (aEnemy === 0) cls = 'normal';                         // 正常开龙，无争夺
-    else if (aEnemy > aSame && aEnemy >= 3) cls = 'steal';    // 明确抢龙：敌方在打，我方抢到
-    else if (s >= 0.5) cls = 'teamfight';                     // 团战拼下：双方都大量参与
-    else cls = 'contest';                                     // 轻微争夺：敌方蹭了伤害
-    return { cls, aSame, aEnemy, s };
-  }
-
-  const SB_LABEL = { steal: '抢龙', teamfight: '团战', contest: '争夺' };
-
-  function buildStarBalls(m) {
-    const events = (m.timeline.events || []).filter((e) => e.type === 'ELITE_MONSTER_KILL');
-    if (!events.length) return '';
-    const tagged = events.map((e) => ({ e, c: classifyMonster(m, e) })).filter((x) => x.c.cls !== 'normal');
-    if (!tagged.length) {
-      return '<div class="sub-title">明星球</div><div class="sb-empty">本场无抢龙 / 争夺记录</div>';
-    }
-    const stealCount = tagged.filter((x) => x.c.cls === 'steal').length;
-    const items = tagged
-      .map(({ e, c }) => {
-        const p = participant(m, e.k);
-        const who = p ? (p.tracked ? p.name : p.champName || '对手') : '未知';
-        return `<div class="sb-item sb-${c.cls}"><span class="sb-badge">${SB_LABEL[c.cls]}</span><span class="sb-monster">${monsterName(e)}</span><span class="sb-time">${fmtClock(e.t)}</span><span class="sb-who ${p && p.team === m.teamId ? 'ours' : 'theirs'}">${who}</span></div>`;
-      })
-      .join('');
-    return `<div class="sub-title">明星球 · ${tagged.length} 次争夺${stealCount ? `（抢龙 ${stealCount}）` : ''}</div><div class="sb-grid">${items}</div>`;
-  }
-
-  function buildEvents(m) {
-    const events = m.timeline.events || [];
-    if (!events.length) return '<div class="sub-title">关键事件</div><div class="empty" style="padding:26px">本场没有记录到事件。</div>';
-    const rows = events
-      .map((e) => {
-        let cls, label;
-        if (e.type === 'CHAMPION_KILL') {
-          cls = pidClass(m, e.k);
-          label = '击杀';
-        } else if (e.type === 'ELITE_MONSTER_KILL') {
-          cls = pidClass(m, e.k);
-          label = '野怪';
-        } else {
-          cls = e.team === m.teamId ? 'theirs' : 'ours';
-          label = '推塔';
-        }
-        return `<div class="ev-row"><span class="t">${fmtClock(e.t)}</span><span class="k ${cls}">${label}</span><span class="d">${eventDesc(
-          m,
-          e
-        )}</span></div>`;
-      })
-      .join('');
-    return `<div class="sub-title">关键事件 · ${events.length} 条</div><div class="ev-list">${rows}</div>`;
-  }
-
-  function renderReview(list, index) {
-    const body = document.getElementById('reviewBody');
-    if (!body) return;
-    const m = list[index];
-    if (!m) {
-      body.innerHTML = '';
+    if (!data || !data.players) {
+      app.innerHTML = emptyState();
+      if (note) note.innerHTML = '';
       return;
     }
-    body.innerHTML = buildChart(m) + buildStats(m) + buildLineups(m) + buildPlayers(m) + buildStarBalls(m) + buildEvents(m);
+
+    app.innerHTML = heroHTML(data) + kpiHTML(data) + playersSectionHTML(data);
+    renderChips(data);
+
+    var genEl = document.getElementById('navMeta');
+    if (genEl) genEl.textContent = fmtDateTime(new Date(data.generatedAt).getTime()) + ' 更新';
+
+    if (note) note.innerHTML = noteHTML(data);
+
+    if (prevSel && document.getElementById('matchSelect')) {
+      /* 保持选择器索引（复盘模块接入后生效） */
+      var sel = document.getElementById('matchSelect');
+      sel.value = prevIdx;
+    }
+    if (y) window.scrollTo({ top: y });
   }
 
-  const reviewSection = reviewMatches.length
-    ? `<section class="${folded.review ? 'is-folded' : ''}">
-        <div class="review-head">
-          <h2 class="sec-head"><button type="button" class="sec-toggle" data-fold="review" aria-expanded="${!folded.review}">对局复盘<span class="chev">▾</span></button></h2>
-          <select id="matchSelect">${reviewMatches
-            .map(
-              (m, i) =>
-                `<option value="${i}">${fmtDateTime(m.creation)} · ${m.win ? '胜' : '负'} · ${fmtDur(m.duration)} · ${m.lineup.length} 人</option>`
-            )
-            .join('')}</select>
-        </div>
-        <div class="sec-body">
-          <div class="panel" id="reviewBody"></div>
-          <div class="scroll-hint">仅保留每分钟经济、补刀与击杀 / 野怪 / 推塔三类事件；坐标为客户端 timeline 原始数据。</div>
-        </div>
-      </section>`
-    : '';
-
-  app.innerHTML = cards + table + critiqueSection + reviewSection + matchSection;
-
-  if (reviewMatches.length) {
-    const sel = document.getElementById('matchSelect');
-    sel.addEventListener('change', () => renderReview(reviewMatches, Number(sel.value)));
-    renderReview(reviewMatches, 0);
+  /* ---------- 折叠交互：委托挂常驻 #app ---------- */
+  function bindApp() {
+    var app = document.getElementById('app');
+    app.addEventListener('click', function (e) {
+      var btn = e.target.closest('.sec-toggle');
+      if (!btn) return;
+      var key = btn.dataset.fold;
+      folded[key] = !folded[key];
+      var sec = btn.closest('.sec');
+      sec.classList.toggle('is-folded', folded[key]);
+      btn.setAttribute('aria-expanded', String(!folded[key]));
+    });
   }
 
-  note.innerHTML = `统计口径：队列 = 灵活组排（queueId 440）；要求名单内恰好 5 人同队，不足 5 人的场次不计入；重开对局（时长 < 5 分钟）已剔除；赛季起点 ${
-    data.seasonStart || '未设置'
-  }。<br>候选 ${data.scanned} 场，重开剔除 ${data.skippedRemake || 0} 场，不足 5 人剔除 ${
-    data.skippedNotFive || 0
-  } 场，详情获取失败 ${data.detailFailed || 0} 场。<br>平均评分 = 每局自算评分的均值（基准 5 分，按 KDA、伤害占比、参团率、视野、经济分速加减，满分 10）。<br>复盘数据来自客户端 timeline 接口：经济为团队/个人累计总金币，补刀含野怪；事件仅保留击杀、野怪、推塔三类；阵容段位取自客户端当前灵活组排段位（非对局当时快照）。<br>页面数据 = 部署时的全量快照 + Gist 上部署后新增的增量（要求增量基线与快照版本一致，否则只显示快照）。<br>注意：客户端接口每个账号只返回最近约 20 场，覆盖范围以上方时间范围为准。`;
-}
+  /* ---------- 导航高亮 / 返回顶部 ---------- */
+  function bindChrome() {
+    var nav = document.getElementById('nav');
+    var links = Array.prototype.slice.call(document.querySelectorAll('.nav-links a'));
+    var toTop = document.getElementById('toTop');
+    var ids = ['hero', 'players', 'critique', 'review', 'matches'];
+    var ticking = false;
 
-/* ---------- 增量数据：读取 Gist 上部署后新增的对局，校验基线后合并渲染 ---------- */
-function toast(msg) {
-  const el = document.createElement('div');
-  el.textContent = msg;
-  el.style.cssText =
-    'position:fixed;right:16px;bottom:16px;z-index:99;padding:9px 16px;border-radius:8px;' +
-    'background:#22c55e;color:#04110a;font:600 13px/1.4 system-ui,sans-serif;' +
-    'box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;transition:opacity .3s';
-  document.body.appendChild(el);
-  requestAnimationFrame(() => {
-    el.style.opacity = '1';
-  });
-  setTimeout(() => {
-    el.style.opacity = '0';
-    setTimeout(() => el.remove(), 400);
-  }, 2600);
-}
+    function sync() {
+      var y = window.scrollY + 140;
+      var current = ids[0];
+      for (var i = 0; i < ids.length; i++) {
+        var el = document.getElementById(ids[i]);
+        if (el && el.offsetTop <= y) current = ids[i];
+      }
+      if (window.scrollY < 200) current = 'hero';
+      links.forEach(function (a) {
+        a.classList.toggle('is-active', a.getAttribute('href') === '#' + current);
+      });
+    }
 
-/** 把 Gist 增量合并到部署快照上；基线版本不一致时返回 null（只用快照渲染） */
-function mergeDelta(base, delta) {
-  if (!base || !delta || !delta.base || !delta.summaryDelta) return null;
-  if (!base.generatedAt || delta.base.generatedAt !== base.generatedAt) return null;
+    toTop.addEventListener('click', function () {
+      var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+    });
 
-  const byId = new Map();
-  (base.matches || []).forEach((m) => byId.set(m.gameId, m));
-  (delta.matches || []).forEach((m) => byId.set(m.gameId, m));
-  const matches = [...byId.values()].sort((a, b) => b.creation - a.creation);
+    window.addEventListener('scroll', function () {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(function () {
+        toTop.classList.toggle('on', window.scrollY > 640);
+        sync();
+        ticking = false;
+      });
+    }, { passive: true });
 
-  const bs = base.summary || {};
-  const ds = delta.summaryDelta || {};
-  const games = (bs.games || 0) + (ds.games || 0);
-  const wins = (bs.wins || 0) + (ds.wins || 0);
-  const firsts = [bs.firstGame, ds.firstGame].filter(Boolean);
-  const lasts = [bs.lastGame, ds.lastGame].filter(Boolean);
-  const summary = {
-    games,
-    wins,
-    losses: games - wins,
-    winRate: games ? wins / games : 0,
-    firstGame: firsts.length ? Math.min(...firsts) : 0,
-    lastGame: lasts.length ? Math.max(...lasts) : 0,
-  };
+    sync();
+  }
 
-  const deltaByName = new Map((delta.playersDelta || []).map((p) => [p.name, p]));
-  const players = (base.players || []).map((p) => {
-    const baseSum = p.scoreSum != null ? p.scoreSum : (p.avgScore || 0) * (p.games || 0);
-    const d = deltaByName.get(p.name);
-    if (!d) return { ...p, scoreSum: baseSum };
-    const g = (p.games || 0) + (d.games || 0);
-    const w = (p.wins || 0) + (d.wins || 0);
-    const scoreSum = baseSum + (d.scoreSum || 0);
-    return {
-      ...p,
-      games: g,
-      wins: w,
-      losses: g - w,
-      winRate: g ? w / g : 0,
-      scoreSum,
-      avgScore: g ? scoreSum / g : 0,
-      recent: [...(d.recent || []), ...(p.recent || [])].slice(0, 10),
+  /* ---------- Toast / Banner ---------- */
+  var toastTimer = null;
+  function showToast(msg) {
+    var toast = document.getElementById('toast');
+    var msgEl = document.getElementById('toastMsg');
+    if (!toast || !msgEl) return;
+    msgEl.textContent = msg;
+    toast.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove('on'); }, 2600);
+  }
+  function showBanner(msg) {
+    var b = document.getElementById('banner');
+    if (!b) return;
+    b.hidden = false;
+    b.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 1.5 15 14H1z"/><path d="M8 6v4M8 11.6v.4"/></svg>' +
+      '<span></span>' +
+      '<button class="btn btn-secondary" type="button">刷新页面</button>';
+    b.querySelector('span').textContent = msg;
+    b.querySelector('button').addEventListener('click', function () { location.reload(); });
+  }
+
+  /* ---------- 增量数据：读取 Gist 上部署后新增的对局，校验基线后合并渲染 ---------- */
+  /** 把 Gist 增量合并到部署快照上；基线版本不一致时返回 null（只用快照渲染） */
+  function mergeDelta(base, delta) {
+    if (!base || !delta || !delta.base || !delta.summaryDelta) return null;
+    if (!base.generatedAt || delta.base.generatedAt !== base.generatedAt) return null;
+
+    var byId = new Map();
+    (base.matches || []).forEach(function (m) { byId.set(m.gameId, m); });
+    (delta.matches || []).forEach(function (m) { byId.set(m.gameId, m); });
+    var matches = Array.from(byId.values()).sort(function (a, b) { return b.creation - a.creation; });
+
+    var bs = base.summary || {};
+    var ds = delta.summaryDelta || {};
+    var games = (bs.games || 0) + (ds.games || 0);
+    var wins = (bs.wins || 0) + (ds.wins || 0);
+    var firsts = [bs.firstGame, ds.firstGame].filter(Boolean);
+    var lasts = [bs.lastGame, ds.lastGame].filter(Boolean);
+    var summary = {
+      games: games,
+      wins: wins,
+      losses: games - wins,
+      winRate: games ? wins / games : 0,
+      firstGame: firsts.length ? Math.min.apply(null, firsts) : 0,
+      lastGame: lasts.length ? Math.max.apply(null, lasts) : 0
     };
-  });
-  const known = new Set(players.map((p) => p.name));
-  for (const d of delta.playersDelta || []) {
-    if (known.has(d.name)) continue;
-    players.push({
-      name: d.name,
-      games: d.games || 0,
-      wins: d.wins || 0,
-      losses: (d.games || 0) - (d.wins || 0),
-      winRate: d.games ? d.wins / d.games : 0,
-      scoreSum: d.scoreSum || 0,
-      avgScore: d.games ? (d.scoreSum || 0) / d.games : 0,
-      recent: d.recent || [],
+
+    var deltaByName = new Map((delta.playersDelta || []).map(function (p) { return [p.name, p]; }));
+    var players = (base.players || []).map(function (p) {
+      var baseSum = p.scoreSum != null ? p.scoreSum : (p.avgScore || 0) * (p.games || 0);
+      var d = deltaByName.get(p.name);
+      if (!d) return Object.assign({}, p, { scoreSum: baseSum });
+      var g = (p.games || 0) + (d.games || 0);
+      var w = (p.wins || 0) + (d.wins || 0);
+      var scoreSum = baseSum + (d.scoreSum || 0);
+      return Object.assign({}, p, {
+        games: g,
+        wins: w,
+        losses: g - w,
+        winRate: g ? w / g : 0,
+        scoreSum: scoreSum,
+        avgScore: g ? scoreSum / g : 0,
+        recent: (d.recent || []).concat(p.recent || []).slice(0, 10)
+      });
+    });
+    var known = new Set(players.map(function (p) { return p.name; }));
+    (delta.playersDelta || []).forEach(function (d) {
+      if (known.has(d.name)) return;
+      players.push({
+        name: d.name,
+        games: d.games || 0,
+        wins: d.wins || 0,
+        losses: (d.games || 0) - (d.wins || 0),
+        winRate: d.games ? d.wins / d.games : 0,
+        scoreSum: d.scoreSum || 0,
+        avgScore: d.games ? (d.scoreSum || 0) / d.games : 0,
+        recent: d.recent || []
+      });
+    });
+    players.sort(function (a, b) { return b.winRate - a.winRate || b.games - a.games; });
+
+    return Object.assign({}, base, {
+      generatedAt: delta.generatedAt || base.generatedAt,
+      summary: summary,
+      players: players,
+      matches: matches,
+      reviews: delta.reviews && Object.keys(delta.reviews).length ? delta.reviews : base.reviews,
+      reviewMinGames: delta.reviewMinGames || base.reviewMinGames,
+      deltaGames: (delta.matches || []).length
     });
   }
-  players.sort((a, b) => b.winRate - a.winRate || b.games - a.games);
 
-  return {
-    ...base,
-    generatedAt: delta.generatedAt || base.generatedAt,
-    summary,
-    players,
-    matches,
-    reviews: delta.reviews && Object.keys(delta.reviews).length ? delta.reviews : base.reviews,
-    reviewMinGames: delta.reviewMinGames || base.reviewMinGames,
-    deltaGames: (delta.matches || []).length,
-  };
-}
+  function loadDelta() {
+    var url = window.LOL_DATA_DELTA_URL;
+    if (!url || typeof fetch !== 'function') return;
+    var bust = (url.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
+    var nav = document.getElementById('nav');
+    var slow = setTimeout(function () { nav.classList.add('is-loading'); }, 400);
 
-function loadDelta() {
-  const url = window.LOL_DATA_DELTA_URL;
-  if (!url || typeof fetch !== 'function') return;
-  const bust = (url.includes('?') ? '&' : '?') + 't=' + Date.now();
+    fetch(url + bust, { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.text() : null; })
+      .then(function (text) {
+        if (!text) return;
+        var start = text.indexOf('{');
+        var end = text.lastIndexOf('}');
+        if (start < 0 || end <= start) return;
+        var delta;
+        try {
+          delta = JSON.parse(text.slice(start, end + 1));
+        } catch (err) {
+          return;
+        }
+        if (!delta || !delta.base) return;
+        var merged = mergeDelta(window.LOL_DATA, delta);
+        if (!merged) {
+          showBanner('增量与页面快照版本不一致，当前只显示部署快照（' + fmtDateTime(new Date(window.LOL_DATA.generatedAt).getTime()) + ' 生成）');
+          return;
+        }
+        var added = merged.deltaGames || 0;
+        window.LOL_DATA = merged;
+        boot();
+        if (added) showToast('已合并部署后新增 ' + added + ' 场 · 共 ' + merged.summary.games + ' 场');
+      })
+      .catch(function () {
+        /* 远程不可达时保留页面内快照，不做任何处理 */
+      })
+      .then(function () {
+        clearTimeout(slow);
+        nav.classList.remove('is-loading');
+      });
+  }
 
-  fetch(url + bust, { cache: 'no-store' })
-    .then((r) => (r.ok ? r.text() : null))
-    .then((text) => {
-      if (!text) return;
-      const start = text.indexOf('{');
-      const end = text.lastIndexOf('}');
-      if (start < 0 || end <= start) return;
-      let delta;
-      try {
-        delta = JSON.parse(text.slice(start, end + 1));
-      } catch {
-        return;
-      }
-      if (!delta || !delta.base) return;
-      const merged = mergeDelta(window.LOL_DATA, delta);
-      if (!merged) {
-        toast('增量与页面快照版本不一致，已忽略（刷新页面可加载最新快照）');
-        return;
-      }
-      const added = merged.deltaGames || 0;
-      window.LOL_DATA = merged;
-      boot();
-      if (added) toast('已合并部署后新增 ' + added + ' 场 · 共 ' + merged.summary.games + ' 场');
-    })
-    .catch(() => {
-      /* 远程不可达时保留页面内快照，不做任何处理 */
-    });
-}
-
-bindFold();
-boot();
-loadDelta();
+  bindApp();
+  bindChrome();
+  boot();
+  loadDelta();
+})();
 </script>
 </body>
 </html>
