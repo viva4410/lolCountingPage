@@ -285,6 +285,7 @@ main.wrap { padding-bottom: var(--sp-8); }
 .hero {
   position: relative;
   margin: var(--sp-5) 0 var(--sp-4);
+  scroll-margin-top: calc(var(--h-nav) + 12px);
   clip-path: var(--cut-3);
   background:
     linear-gradient(var(--surface-1), var(--surface-1)) padding-box,
@@ -1179,6 +1180,7 @@ h2 {
 .banner {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-3);
   margin-top: var(--sp-4);
@@ -1270,6 +1272,11 @@ h2 {
   .hero-grid { grid-template-columns: 1fr; }
   .hero-rate { justify-content: flex-start; }
   .kpis { grid-template-columns: repeat(2, 1fr); }
+  #review .sec-head { flex-wrap: wrap; align-items: center; }
+  #review .sec-title { width: 100%; }
+  #review .sec-ctl { width: 100%; justify-content: flex-end; flex-wrap: wrap; }
+  #review .sec-ctl .sec-toggle { order: -1; width: 100%; justify-content: space-between; }
+  #review .sec-ctl .sel { flex: 1; min-width: 0; }
   .podium { grid-template-columns: 1fr; grid-template-areas: "one" "two" "three"; }
   .pod, .pod.p1 { min-height: 0; }
   .grid-2 { grid-template-columns: 1fr; }
@@ -1509,13 +1516,14 @@ h2 {
     if (!rank) return '未定级';
     return String(rank).split(' ').slice(0, 2).join(' ');
   }
+  var AVATAR_CDN = 'https://cdn.communitydragon.org/latest/champion/';
   function avatar(p, cls) {
     var champ = p && p.champ;
     var hasChamp = champ != null && isFinite(Number(champ));
     var name = (p && p.champName) || '';
     var h = hasChamp ? hueOf(champ) : hueOf((name || '').charCodeAt(0));
     var img = hasChamp
-      ? '<img src="https://cdn.communitydragon.org/latest/champion/' + Math.trunc(Number(champ)) + '/square" alt="" loading="lazy" decoding="async" onerror="this.remove()">'
+      ? '<img src="' + AVATAR_CDN + Math.trunc(Number(champ)) + '/square" alt="" loading="lazy" decoding="async" onerror="this.remove()">'
       : '';
     return '<span class="av ' + (cls || '') + '" style="--av-h:' + h + '"><i>' + escapeHtml(name.charAt(0) || '?') + '</i>' + img + '</span>';
   }
@@ -1741,13 +1749,13 @@ h2 {
     var body = ranked.length
       ? podium + '<div class="panel board"><table>' +
           '<thead><tr>' +
-            '<th style="width:56px">#</th>' +
-            '<th>玩家</th>' +
-            '<th style="width:76px">场次</th>' +
-            '<th style="width:120px">胜 / 负</th>' +
-            '<th style="width:220px">胜率</th>' +
-            '<th style="width:90px">评分</th>' +
-            '<th style="width:176px">近 10 场（左新）</th>' +
+            '<th scope="col" style="width:56px">#</th>' +
+            '<th scope="col">玩家</th>' +
+            '<th scope="col" style="width:76px">场次</th>' +
+            '<th scope="col" style="width:120px">胜 / 负</th>' +
+            '<th scope="col" style="width:220px">胜率</th>' +
+            '<th scope="col" style="width:90px">评分</th>' +
+            '<th scope="col" style="width:176px">近 10 场（左新）</th>' +
           '</tr></thead>' +
           '<tbody>' + rows + '</tbody>' +
         '</table>' + foot + '</div>'
@@ -2147,7 +2155,7 @@ h2 {
     }).join('');
 
     return '<div class="panel heat"><table>' +
-      '<thead><tr><th>我方 · 经济 / 补刀</th>' + marks.map(function (min) { return '<th>' + min + '′</th>'; }).join('') + '</tr></thead>' +
+      '<thead><tr><th scope="col">我方 · 经济 / 补刀</th>' + marks.map(function (min) { return '<th scope="col">' + min + '′</th>'; }).join('') + '</tr></thead>' +
       '<tbody>' + rows + '</tbody>' +
     '</table></div>';
   }
