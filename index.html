@@ -1096,6 +1096,7 @@ h2 {
 .ev-ico { width: 20px; height: 20px; display: grid; place-items: center; background: var(--surface-1); border-radius: var(--r-1); }
 .ev-row.ours .ev-ico { color: var(--win-text); }
 .ev-row.enemy .ev-ico { color: var(--lose-text); }
+.ev-row.epic .ev-ico { color: var(--epic-text); }
 .ev-row.gold .ev-ico { color: var(--g-300); }
 .ev-d {
   display: -webkit-box;
@@ -1167,7 +1168,8 @@ h2 {
 }
 .note > summary::-webkit-details-marker { display: none; }
 .note > summary:hover { color: var(--g-100); }
-.note > summary .chev { margin-left: auto; transform: translateY(-2px) rotate(-45deg); }
+.note > summary .sec-meta { margin-left: auto; color: var(--fg-3); }
+.note > summary .chev { margin-left: 10px; transform: translateY(-2px) rotate(-45deg); }
 .note[open] > summary .chev { transform: translateY(1px) rotate(45deg); }
 .note .lines { padding: 0 18px 16px; font-size: var(--fs-l4c); line-height: 1.9; color: var(--fg-3); }
 .note .lines p + p { margin-top: 6px; }
@@ -1303,6 +1305,8 @@ h2 {
   .sec-ctl { width: 100%; justify-content: flex-end; }
   .sec-ctl .sel { flex: 1; min-width: 0; }
   .sec-ctl .sel select { width: 100%; max-width: none; height: 40px; }
+  .sec-toggle { height: 40px; padding: 0 12px; }
+  .btn.icon { width: 40px; height: 40px; }
   .idx { padding-right: var(--sp-2); }
   .form-strip { grid-template-columns: repeat(10, 1fr); }
   .podium { gap: var(--sp-2); }
@@ -1660,7 +1664,9 @@ h2 {
 
   /* ---------- 页尾口径 ---------- */
   function noteHTML(data) {
-    return '<summary>统计口径与数据来源<span class="chev"></span></summary>' +
+    return '<summary><span>统计口径与数据来源</span>' +
+      '<span class="sec-meta">队列 440 · 剔除 ' + ((data.skippedRemake || 0) + (data.skippedNotFive || 0)) + ' 场</span>' +
+      '<span class="chev"></span></summary>' +
       '<div class="lines">' +
         '<p>统计口径：队列 = 灵活组排（queueId 440）；要求名单内恰好 5 人同队，不足 5 人的场次不计入；重开对局（时长 &lt; 5 分钟）已剔除；赛季起点 ' + escapeHtml(data.seasonStart || '未设置') + '。</p>' +
         '<p>候选 ' + (data.scanned || 0) + ' 场，重开剔除 ' + (data.skippedRemake || 0) + ' 场，不足 5 人剔除 ' + (data.skippedNotFive || 0) + ' 场，详情获取失败 ' + (data.detailFailed || 0) + ' 场。</p>' +
@@ -1761,6 +1767,676 @@ h2 {
     '</section>';
   }
 
+  /* ---------- 对局复盘 ---------- */
+  var MONSTER_LABEL = { DRAGON: '小龙', ELDER_DRAGON: '远古龙', BARON_NASHOR: '大龙', RIFTHERALD: '峡谷先锋', HORDE: '虚空巢虫' };
+  var TOWER_LABEL = { OUTER_TURRET: '外塔', INNER_TURRET: '二塔', BASE_TURRET: '高地塔', NEXUS_TURRET: '门牙塔' };
+  var LANE_LABEL = { TOP_LANE: '上路', MID_LANE: '中路', BOT_LANE: '下路' };
+  var POS_ORDER = { '上单': 0, '打野': 1, '中单': 2, 'ADC': 3, '辅助': 4 };
+  var chartState = null;
+
+  function participant(m, pid) {
+    var list = m.participants || [];
+    for (var i = 0; i < list.length; i++) if (list[i].pid === pid) return list[i];
+    return null;
+  }
+  function pidName(m, pid) {
+    var p = participant(m, pid);
+    if (!p) return '未知';
+    if (p.tracked) return p.name;
+    return p.champName ? '对手·' + p.champName : '对手';
+  }
+  function pidClass(m, pid) {
+    var p = participant(m, pid);
+    if (!p || m.teamId == null) return '';
+    return p.team === m.teamId ? 'ours' : 'enemy';
+  }
+  function goldSeries(m) {
+    var frames = (m.timeline && m.timeline.frames) || [];
+    var parts = m.participants || [];
+    return frames.map(function (f) {
+      var d = 0;
+      parts.forEach(function (p, i) {
+        d += (p.team === m.teamId ? 1 : -1) * ((f.g && f.g[i]) || 0);
+      });
+      return { t: f.t, d: d };
+    });
+  }
+  function killCounts(m) {
+    var ours = 0, theirs = 0;
+    (m.timeline && m.timeline.events || []).forEach(function (e) {
+      if (e.type !== 'CHAMPION_KILL') return;
+      var p = participant(m, e.k);
+      if (!p) return;
+      if (p.team === m.teamId) ours++; else theirs++;
+    });
+    return { ours: ours, theirs: theirs };
+  }
+  function byPosition(list) {
+    return list.slice().sort(function (a, b) {
+      var x = POS_ORDER[a.pos], y = POS_ORDER[b.pos];
+      return (x == null ? 9 : x) - (y == null ? 9 : y);
+    });
+  }
+  function monsterName(e) {
+    return MONSTER_LABEL[e.ms] || MONSTER_LABEL[e.m] || e.m || '野怪';
+  }
+  /* 判定史诗野怪击杀的争夺性质（沿用原有规则，不做修改） */
+  function classifyMonster(m, e) {
+    var assists = e.a || [];
+    var killer = participant(m, e.k);
+    var killerTeam = killer ? killer.team : null;
+    var aSame = 0, aEnemy = 0;
+    for (var i = 0; i < assists.length; i++) {
+      var p = participant(m, assists[i]);
+      if (!p) continue;
+      if (killerTeam !== null && p.team === killerTeam) aSame++;
+      else aEnemy++;
+    }
+    var tot = aSame + aEnemy;
+    var s = tot ? aEnemy / tot : 0;
+    var cls;
+    if (aEnemy === 0) cls = 'normal';
+    else if (aEnemy > aSame && aEnemy >= 3) cls = 'steal';
+    else if (s >= 0.5) cls = 'teamfight';
+    else cls = 'contest';
+    return { cls: cls, aSame: aSame, aEnemy: aEnemy, s: s };
+  }
+  function chartCfg() {
+    var narrow = window.matchMedia('(max-width: 767px)').matches;
+    return narrow
+      ? { W: 390, H: 300, L: 34, R: 10, T: 16, B: 180, lanes: [202, 220, 238], labelY: 268, laneX: 4 }
+      : { W: 960, H: 372, L: 58, R: 22, T: 22, B: 232, lanes: [258, 282, 306], labelY: 344, laneX: 8 };
+  }
+  function nearestFrame(series, t) {
+    var best = series[0] || null, bd = Infinity;
+    series.forEach(function (p) {
+      var d = Math.abs(p.t - t);
+      if (d < bd) { bd = d; best = p; }
+    });
+    return best;
+  }
+
+  function buildChart(m) {
+    var series = goldSeries(m);
+    var head = '<div class="chart-head">' +
+      '<p class="k">团队经济差 · 我方 − 对方</p>' +
+      '<div class="legend">' +
+        '<span><i style="background:var(--c-400)"></i>我方领先</span>' +
+        '<span><i style="background:var(--r-400)"></i>对方领先</span>' +
+        '<span><i style="background:var(--g-400)"></i>抢龙时刻</span>' +
+        '<span><i style="background:var(--p-400)"></i>史诗野怪</span>' +
+        '<span>事件轨：击杀 / 野怪 / 推塔</span>' +
+      '</div>' +
+    '</div>';
+    var hint = '<p class="chart-hint">0 轴居中 · 上为我方、下为对方 · 悬停或长按查看该分钟经济差与事件</p>';
+
+    if (!series.length) {
+      chartState = null;
+      return '<div class="panel chart-panel">' + head +
+        '<div class="chart-empty">' +
+          '<svg viewBox="0 0 56 60" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M28 2 53 16v28L28 58 3 44V16z"/><path d="M17 30h22" stroke-dasharray="3 4"/></svg>' +
+          '<p>本场没有逐分钟数据<br>比分与经济差以上方对局明细为准</p>' +
+        '</div>' +
+      '</div>';
+    }
+
+    var c = chartCfg();
+    var zero = (c.T + c.B) / 2;
+    var plotH = (c.B - c.T) / 2;
+    var dur = Math.max(series[series.length - 1].t, 60);
+    var maxAbs = Math.max(1200, Math.max.apply(null, series.map(function (p) { return Math.abs(p.d); })));
+    var step = Math.max(500, Math.ceil(maxAbs / 4 / 500) * 500);
+    var MAX = step * 4;
+    var gid = String(m.gameId).replace(/[^0-9a-zA-Z_-]/g, '');
+    var X = function (t) { return c.L + (t / dur) * (c.W - c.L - c.R); };
+    var Y = function (v) { return zero - (v / MAX) * plotH; };
+    var s = [];
+    var lastDiff = series[series.length - 1].d;
+
+    s.push('<div class="chart" id="chart">');
+    s.push('<div class="tip" id="tip" role="status" aria-live="off"></div>');
+    s.push('<svg viewBox="0 0 ' + c.W + ' ' + c.H + '" role="img" aria-label="团队经济差曲线，最终' + (lastDiff >= 0 ? '领先' : '落后') + (Math.abs(lastDiff) / 1000).toFixed(1) + 'k">');
+    s.push('<defs>');
+    s.push('<linearGradient id="gUp-' + gid + '" gradientUnits="userSpaceOnUse" x1="0" y1="' + c.T + '" x2="0" y2="' + zero + '">' +
+      '<stop offset="0" stop-color="#0AC8B9" stop-opacity=".04"/><stop offset="1" stop-color="#0AC8B9" stop-opacity=".30"/></linearGradient>');
+    s.push('<linearGradient id="gDown-' + gid + '" gradientUnits="userSpaceOnUse" x1="0" y1="' + zero + '" x2="0" y2="' + c.B + '">' +
+      '<stop offset="0" stop-color="#E84057" stop-opacity=".30"/><stop offset="1" stop-color="#E84057" stop-opacity=".03"/></linearGradient>');
+    s.push('<clipPath id="clipUp-' + gid + '"><rect x="' + c.L + '" y="' + c.T + '" width="' + (c.W - c.L - c.R) + '" height="' + (zero - c.T) + '"/></clipPath>');
+    s.push('<clipPath id="clipDown-' + gid + '"><rect x="' + c.L + '" y="' + zero + '" width="' + (c.W - c.L - c.R) + '" height="' + (c.B - zero) + '"/></clipPath>');
+    s.push('</defs>');
+
+    /* 1) 横向网格 + 纵轴刻度 */
+    for (var i = -4; i <= 4; i++) {
+      if (!i) continue;
+      var v = step * i;
+      var yy = Y(v).toFixed(1);
+      s.push('<line class="grid-line" x1="' + c.L + '" y1="' + yy + '" x2="' + (c.W - c.R) + '" y2="' + yy + '"/>');
+      if (Math.abs(v) % 4000 === 0 || Math.abs(v) === MAX) {
+        s.push('<text class="axis-text" x="' + (c.L - 8) + '" y="' + (Number(yy) + 4) + '" text-anchor="end">' +
+          (v > 0 ? '+' : '−') + (Math.abs(v) / 1000) + 'k</text>');
+      }
+    }
+    s.push('<line class="zero-line" x1="' + c.L + '" y1="' + zero + '" x2="' + (c.W - c.R) + '" y2="' + zero + '"/>');
+    s.push('<text class="axis-text" x="' + (c.L - 8) + '" y="' + (zero + 4) + '" text-anchor="end">0</text>');
+
+    /* 2) 纵向时间线 */
+    for (var t = 0; t <= dur; t += 300) {
+      var xx = X(t).toFixed(1);
+      s.push('<line class="grid-line" x1="' + xx + '" y1="' + c.T + '" x2="' + xx + '" y2="' + c.B + '"/>');
+      s.push('<text class="axis-text" x="' + xx + '" y="' + c.labelY + '" text-anchor="middle">' + Math.round(t / 60) + '′</text>');
+    }
+
+    /* 3) 面积 + 4) 折线 */
+    var pts = series.map(function (p) { return X(p.t).toFixed(1) + ',' + Y(p.d).toFixed(1); }).join(' ');
+    var area = X(series[0].t).toFixed(1) + ',' + zero + ' ' + pts + ' ' + X(series[series.length - 1].t).toFixed(1) + ',' + zero;
+    s.push('<polygon points="' + area + '" fill="url(#gUp-' + gid + ')" clip-path="url(#clipUp-' + gid + ')"/>');
+    s.push('<polygon points="' + area + '" fill="url(#gDown-' + gid + ')" clip-path="url(#clipDown-' + gid + ')"/>');
+    s.push('<polyline class="up-line" points="' + pts + '"/>');
+    s.push('<polyline class="up-line" points="' + pts + '" style="stroke:var(--r-400)" clip-path="url(#clipDown-' + gid + ')" aria-hidden="true"/>');
+
+    /* 5) 事件三分轨 */
+    var laneNames = ['击杀', '野怪', '推塔'];
+    c.lanes.forEach(function (ly, idx) {
+      s.push('<line class="lane-base" x1="' + c.L + '" y1="' + ly + '" x2="' + (c.W - c.R) + '" y2="' + ly + '"/>');
+      s.push('<text class="lane-label" x="' + c.laneX + '" y="' + (ly + 4) + '">' + laneNames[idx] + '</text>');
+    });
+
+    var events = (m.timeline && m.timeline.events) || [];
+    events.forEach(function (e) {
+      if (e.type === 'CHAMPION_KILL') {
+        var kx = X(e.t).toFixed(1), ky = c.lanes[0];
+        var oursK = pidClass(m, e.k) === 'ours';
+        s.push('<line x1="' + kx + '" y1="' + (oursK ? ky - 7 : ky) + '" x2="' + kx + '" y2="' + (oursK ? ky : ky + 7) + '" stroke="' + (oursK ? '#0AC8B9' : '#E84057') + '" stroke-width="2" opacity=".8"/>');
+      } else if (e.type === 'ELITE_MONSTER_KILL') {
+        var mx = X(e.t), my = c.lanes[1];
+        var cls = classifyMonster(m, e).cls;
+        var isSteal = cls === 'steal';
+        s.push('<path d="M' + mx.toFixed(1) + ',' + (my - 5) + ' l5,5 -5,5 -5,-5z" fill="' + (isSteal ? '#C8AA6E' : '#7B5CFF') + '" opacity="' + (isSteal ? 1 : .85) + '"/>');
+        if (isSteal) {
+          s.push('<line class="ev-steal" x1="' + mx.toFixed(1) + '" y1="' + c.T + '" x2="' + mx.toFixed(1) + '" y2="' + (c.lanes[2] + 6) + '"/>');
+          s.push('<circle class="pulse-ring" cx="' + mx.toFixed(1) + '" cy="' + my + '" r="7"/>');
+        }
+      } else if (e.type === 'BUILDING_KILL') {
+        var tx = X(e.t), ty = c.lanes[2];
+        var ourPush = e.team !== m.teamId;
+        var h = (e.tw === 'BASE_TURRET' || e.tw === 'NEXUS_TURRET' || e.b === 'INHIBITOR_BUILDING') ? 7 : 5;
+        s.push('<path d="M' + tx.toFixed(1) + ',' + (ty - h) + ' l4,' + h + ' h-8z" fill="' + (ourPush ? '#0AC8B9' : '#E84057') + '" opacity=".8"/>');
+      }
+    });
+
+    /* 6) 交互层 */
+    s.push('<rect id="hit-' + gid + '" x="' + c.L + '" y="' + c.T + '" width="' + (c.W - c.L - c.R) + '" height="' + (c.B - c.T) + '" fill="transparent" style="cursor:crosshair"/>');
+    s.push('<line id="guide-' + gid + '" x1="0" y1="' + c.T + '" x2="0" y2="' + c.B + '" stroke="#8FA3BF" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>');
+    s.push('<circle id="dot-' + gid + '" r="4" cx="0" cy="0" fill="#C8AA6E" stroke="#010A13" stroke-width="2" opacity="0"/>');
+    s.push('</svg></div>');
+
+    chartState = { m: m, c: c, series: series, dur: dur, gid: gid, X: X, Y: Y };
+    return '<div class="panel chart-panel">' + head + s.join('') + hint + '</div>';
+  }
+
+  function bindChart() {
+    if (!chartState) return;
+    var st = chartState;
+    var chart = document.getElementById('chart');
+    if (!chart) return;
+    var svg = chart.querySelector('svg');
+    var hit = document.getElementById('hit-' + st.gid);
+    var guide = document.getElementById('guide-' + st.gid);
+    var dot = document.getElementById('dot-' + st.gid);
+    var tip = document.getElementById('tip');
+    if (!svg || !hit || !guide || !dot || !tip) return;
+    var kills = ((st.m.timeline && st.m.timeline.events) || []).filter(function (e) { return e.type === 'CHAMPION_KILL'; });
+
+    function nearest(clientX) {
+      var rect = svg.getBoundingClientRect();
+      var vx = ((clientX - rect.left) / rect.width) * st.c.W;
+      var t = Math.max(0, Math.min(st.dur, ((vx - st.c.L) / (st.c.W - st.c.L - st.c.R)) * st.dur));
+      return nearestFrame(st.series, t);
+    }
+    function show(clientX) {
+      var p = nearest(clientX);
+      if (!p) return;
+      var x = st.X(p.t);
+      guide.setAttribute('x1', x);
+      guide.setAttribute('x2', x);
+      guide.setAttribute('opacity', '1');
+      dot.setAttribute('cx', x);
+      dot.setAttribute('cy', st.Y(p.d));
+      dot.setAttribute('opacity', '1');
+      var nk = kills.filter(function (e) { return e.t >= p.t && e.t < p.t + 60; }).length;
+      var diff = kfmt(p.d);
+      tip.innerHTML = '<p class="t">' + fmtClock(p.t) + '</p>' +
+        '<p class="d" style="color:' + (p.d >= 0 ? 'var(--win-text)' : 'var(--lose-text)') + '">经济差 ' + diff + '</p>' +
+        '<p class="e">本分钟 ' + nk + ' 次击杀</p>';
+      var svgRect = svg.getBoundingClientRect();
+      var boxRect = chart.getBoundingClientRect();
+      var left = svgRect.left - boxRect.left + (x / st.c.W) * svgRect.width;
+      left = Math.max(72, Math.min(boxRect.width - 72, left));
+      tip.style.left = left + 'px';
+      tip.style.top = (svgRect.top - boxRect.top + (st.Y(p.d) / st.c.H) * svgRect.height) + 'px';
+      tip.classList.add('on');
+    }
+    function hide() {
+      guide.setAttribute('opacity', '0');
+      dot.setAttribute('opacity', '0');
+      tip.classList.remove('on');
+    }
+    hit.addEventListener('pointermove', function (e) { show(e.clientX); });
+    hit.addEventListener('pointerdown', function (e) { show(e.clientX); });
+    hit.addEventListener('pointerleave', hide);
+    hit.addEventListener('pointercancel', hide);
+  }
+
+  function buildStats(m) {
+    var series = goldSeries(m);
+    var last = series.length ? series[series.length - 1].d : 0;
+    var peak = series.length ? series.reduce(function (a, b) { return b.d > a.d ? b : a; }) : { d: 0, t: 0 };
+    var low = series.length ? series.reduce(function (a, b) { return b.d < a.d ? b : a; }) : { d: 0, t: 0 };
+    var kc = killCounts(m);
+    return '<div class="stat4">' +
+      '<div class="stat"><p class="k">最终经济差</p><p class="v num ' + (last >= 0 ? 'w' : 'l') + '">' + kfmt(last) + '</p><p class="s">' + fmtDur(m.duration) + ' 结算</p></div>' +
+      '<div class="stat"><p class="k">最大领先</p><p class="v num w">' + kfmt(Math.max(peak.d, 0)) + '</p><p class="s">' + fmtClock(peak.t) + ' 达到峰值</p></div>' +
+      '<div class="stat"><p class="k">最大落后</p><p class="v num l">' + kfmt(Math.min(low.d, 0)) + '</p><p class="s">' + fmtClock(low.t) + ' 达到谷值</p></div>' +
+      '<div class="stat"><p class="k">击杀比</p><p class="v num">' + kc.ours + ' : ' + kc.theirs + '</p><p class="s">我方 ' + kc.ours + ' · 对方 ' + kc.theirs + '</p></div>' +
+    '</div>';
+  }
+
+  function buildSteal(m) {
+    var events = ((m.timeline && m.timeline.events) || []).filter(function (e) { return e.type === 'ELITE_MONSTER_KILL'; });
+    var tagged = events.map(function (e) { return { e: e, c: classifyMonster(m, e) }; })
+      .filter(function (x) { return x.c.cls !== 'normal'; });
+    if (!tagged.length) return '';
+
+    var steals = tagged.filter(function (x) { return x.c.cls === 'steal'; });
+    var pick = steals.length ? steals[steals.length - 1] : tagged[tagged.length - 1];
+    var e = pick.e;
+    var killer = participant(m, e.k) || {};
+    var series = goldSeries(m);
+    var fr = nearestFrame(series, e.t);
+    var diff = fr ? fr.d : 0;
+    var iconDiamond = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2.5 20.5 9 12 21.5 3.5 9z"/><path d="M12 7.5 16 9.6 12 16.5 8 9.6z" fill="currentColor" stroke="none" opacity=".55"/></svg>';
+
+    if (steals.length) {
+      var who = killer.tracked ? killer.name : (killer.champName || '对手');
+      return '<div class="steal">' +
+        '<span class="steal-ico" aria-hidden="true">' + iconDiamond + '</span>' +
+        '<div class="steal-txt">' +
+          '<p class="k">高光 · 抢龙</p>' +
+          '<p class="steal-title">抢下' + escapeHtml(monsterName(e)) + '</p>' +
+          '<p class="steal-meta">' + escapeHtml(who) + (killer.champName ? ' · ' + escapeHtml(killer.champName) : '') + ' · 敌方 ' + pick.c.aEnemy + ' 人参与争夺</p>' +
+        '</div>' +
+        '<p class="steal-time num">' + fmtClock(e.t) + '<small>' + (diff >= 0 ? '领先 ' + (diff / 1000).toFixed(1) + 'k' : '落后 ' + (Math.abs(diff) / 1000).toFixed(1) + 'k') + ' 时抢下</small></p>' +
+      '</div>';
+    }
+
+    return '<div class="steal is-epic">' +
+      '<span class="steal-ico" aria-hidden="true">' + iconDiamond + '</span>' +
+      '<div class="steal-txt">' +
+        '<p class="k">记录 · 史诗野怪</p>' +
+        '<p class="steal-title">争夺 ' + tagged.length + ' 次</p>' +
+        '<p class="steal-meta">本场无抢龙 · 最近一次 ' + escapeHtml(monsterName(e)) + ' · ' + escapeHtml(pidName(m, e.k)) + '</p>' +
+      '</div>' +
+      '<p class="steal-time num">' + fmtClock(e.t) + '<small>最近一次争夺</small></p>' +
+    '</div>';
+  }
+
+  function buildLineups(m) {
+    var all = m.participants || [];
+    var ours = byPosition(all.filter(function (p) { return p.team === m.teamId; }));
+    var theirs = byPosition(all.filter(function (p) { return p.team !== m.teamId; }));
+    if (!ours.length || !theirs.length) return '';
+
+    function cell(p, isOurs) {
+      return '<div class="lu-row">' +
+        avatar(p, isOurs ? 'ours' : 'enemy') +
+        '<span class="lu-pos">' + escapeHtml(p.pos || '未知') + '</span>' +
+        '<span class="lu-main">' +
+          '<span class="lu-champ">' + escapeHtml(p.champName || '未知英雄') + '</span>' +
+          '<span class="lu-name">' + escapeHtml(p.name || '未知玩家') + '</span>' +
+        '</span>' +
+        '<span class="lu-rank" title="' + escapeHtml(p.rank || '未定级') + '">' + escapeHtml(rankShort(p.rank)) + '</span>' +
+        '<span class="lu-kda">' + (p.kills || 0) + '/' + (p.deaths || 0) + '/' + (p.assists || 0) + '</span>' +
+      '</div>';
+    }
+
+    return '<div class="panel lineups"><div class="lu">' +
+      '<div>' +
+        '<p class="lu-col-head ours">我方 <b>' + ours.length + ' 人</b></p>' +
+        ours.map(function (p) { return cell(p, true); }).join('') +
+      '</div>' +
+      '<div class="vs" aria-hidden="true"><span class="vs-line"></span><span class="vs-badge">VS</span><span class="vs-line"></span></div>' +
+      '<div>' +
+        '<p class="lu-col-head enemy">对方 <b>' + theirs.length + ' 人</b></p>' +
+        theirs.map(function (p) { return cell(p, false); }).join('') +
+      '</div>' +
+    '</div></div>';
+  }
+
+  function buildHeat(m) {
+    var frames = (m.timeline && m.timeline.frames) || [];
+    var ours = byPosition((m.participants || []).filter(function (p) { return p.team === m.teamId && p.tracked; }));
+    if (!frames.length || !ours.length) return '';
+    var marks = [10, 15, 20, 25].filter(function (min) {
+      return frames.some(function (f) { return f.t >= min * 60 - 30; });
+    });
+    if (!marks.length) return '';
+    function frameAt(min) {
+      var best = null;
+      for (var i = 0; i < frames.length; i++) {
+        if (frames[i].t <= min * 60 + 30) best = frames[i];
+        else break;
+      }
+      return best;
+    }
+    var scales = marks.map(function (min) {
+      var f = frameAt(min);
+      var vals = ours.map(function (p) { return f ? (f.g[p.pid - 1] || 0) : 0; });
+      return { min: Math.min.apply(null, vals), max: Math.max.apply(null, vals) };
+    });
+    var rows = ours.map(function (p) {
+      var idx = p.pid - 1;
+      var cells = marks.map(function (min, ci) {
+        var f = frameAt(min);
+        if (!f) return '<td><span class="hcell" style="--v:0"><b>—</b></span></td>';
+        var g = f.g[idx] || 0;
+        var sc = scales[ci];
+        var v = sc.max === sc.min ? .5 : .2 + .8 * (g - sc.min) / (sc.max - sc.min);
+        return '<td><span class="hcell" style="--v:' + v.toFixed(2) + '"><b>' + (g / 1000).toFixed(1) + 'k</b><small>' + (f.c[idx] || 0) + '</small></span></td>';
+      }).join('');
+      return '<tr><td><span class="who">' + avatar(p, 'sm ours') + '<span>' + escapeHtml(p.champName || '未知英雄') + '</span></span></td>' + cells + '</tr>';
+    }).join('');
+
+    return '<div class="panel heat"><table>' +
+      '<thead><tr><th>我方 · 经济 / 补刀</th>' + marks.map(function (min) { return '<th>' + min + '′</th>'; }).join('') + '</tr></thead>' +
+      '<tbody>' + rows + '</tbody>' +
+    '</table></div>';
+  }
+
+  var ICON_KILL = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>';
+  var ICON_MON = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 1.5 15 8l-7 6.5L1 8z"/></svg>';
+  var ICON_STEAL = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 1.5 15 8l-7 6.5L1 8z"/><path d="M8 5 11 8l-3 3-3-3z" fill="currentColor" stroke="none" opacity=".6"/></svg>';
+  var ICON_TOWER = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 1.5 15 14H1z"/></svg>';
+
+  function eventDesc(m, e) {
+    if (e.type === 'CHAMPION_KILL') {
+      var assists = (e.a || []).filter(function (id) { return id !== e.k && id !== e.v; }).map(function (id) { return pidName(m, id); });
+      return '<b>' + escapeHtml(pidName(m, e.k)) + '</b> 击杀 <b>' + escapeHtml(pidName(m, e.v)) + '</b>' +
+        (assists.length ? '<em>（助攻：' + escapeHtml(assists.join('、')) + '）</em>' : '');
+    }
+    if (e.type === 'ELITE_MONSTER_KILL') {
+      var cls = classifyMonster(m, e).cls;
+      var tag = cls === 'steal' ? '<u>（抢下）</u>' : cls === 'teamfight' ? '<u>（团战争夺）</u>' : cls === 'contest' ? '<u>（争夺）</u>' : '';
+      return '<b>' + escapeHtml(pidName(m, e.k)) + '</b> 拿下 <b>' + escapeHtml(monsterName(e)) + '</b>' + tag;
+    }
+    if (e.type === 'BUILDING_KILL') {
+      var owner = e.team === m.teamId ? '我方' : '对方';
+      var kind = e.b === 'INHIBITOR_BUILDING' ? '水晶' : (TOWER_LABEL[e.tw] || '防御塔');
+      var lane = LANE_LABEL[e.lane] || '';
+      return owner + lane + kind + '被摧毁<em>（' + escapeHtml(pidName(m, e.k)) + ' 推）</em>';
+    }
+    return escapeHtml(e.type);
+  }
+
+  function buildEvents(m) {
+    var events = (m.timeline && m.timeline.events) || [];
+    if (!events.length) {
+      return '<div class="panel events"><div class="empty" style="min-height:120px"><p>本场没有记录到事件</p></div></div>';
+    }
+    var rows = events.map(function (e) {
+      var cls, icon;
+      if (e.type === 'CHAMPION_KILL') {
+        cls = pidClass(m, e.k) === 'ours' ? 'ours' : 'enemy';
+        icon = ICON_KILL;
+      } else if (e.type === 'ELITE_MONSTER_KILL') {
+        var mc = classifyMonster(m, e).cls;
+        cls = mc === 'steal' ? 'gold' : 'epic';
+        icon = mc === 'steal' ? ICON_STEAL : ICON_MON;
+      } else {
+        cls = e.team === m.teamId ? 'enemy' : 'ours';
+        icon = ICON_TOWER;
+      }
+      return { t: e.t, cls: cls, icon: icon, desc: eventDesc(m, e) };
+    });
+    var shown = eventsAll ? rows : rows.slice(0, 12);
+    var groups = [];
+    shown.forEach(function (r) {
+      var g = Math.floor(r.t / 300);
+      var last = groups[groups.length - 1];
+      if (!last || last.g !== g) groups.push({ g: g, rows: [r] });
+      else last.rows.push(r);
+    });
+    var html = groups.map(function (gr) {
+      return '<div class="ev-group"><p class="ev-gh">' + (gr.g * 5) + ' — ' + (gr.g * 5 + 5) + ' 分钟</p>' +
+        gr.rows.map(function (r) {
+          return '<div class="ev-row ' + r.cls + '">' +
+            '<span class="ev-t">' + fmtClock(r.t) + '</span>' +
+            '<span class="ev-ico">' + r.icon + '</span>' +
+            '<span class="ev-d">' + r.desc + '</span>' +
+          '</div>';
+        }).join('') + '</div>';
+    }).join('');
+
+    return '<div class="panel events">' + html +
+      '<div class="events-more"><button class="btn btn-secondary" type="button" data-act="events">' +
+        (eventsAll ? '收起事件' : '展开全部 ' + rows.length + ' 条事件') +
+      '</button></div>' +
+    '</div>';
+  }
+
+  function reviewSectionHTML(data) {
+    reviewList = (data.matches || []).filter(function (m) {
+      return m.timeline && Array.isArray(m.timeline.frames) && m.timeline.frames.length;
+    });
+    reviewIdx = 0;
+    eventsAll = false;
+    if (!reviewList.length) return '';
+
+    var first = reviewList[0];
+    var fs = goldSeries(first);
+    var fd = fs.length ? fs[fs.length - 1].d : 0;
+    var meta = '最近一局 ' + (first.win ? '胜' : '负') + ' · ' + fmtDur(first.duration) + ' · 经济差 ' + kfmt(fd);
+
+    return '<section class="sec' + (folded.review ? ' is-folded' : '') + '" id="review">' +
+      '<div class="sec-head">' +
+        '<div class="sec-title">' +
+          '<span class="idx">04</span><h2>对局复盘</h2>' +
+          '<span class="badge ' + (first.win ? 'win' : 'lose') + '" id="reviewBadge">' + (first.win ? '胜' : '负') + '</span>' +
+          '<span class="sec-sub" id="reviewSub"></span>' +
+        '</div>' +
+        '<div class="sec-ctl">' +
+          '<button class="btn btn-ghost icon" type="button" data-act="prev" aria-label="上一局">‹</button>' +
+          '<button class="btn btn-ghost icon" type="button" data-act="next" aria-label="下一局">›</button>' +
+          '<label class="sel">' +
+            '<select id="matchSelect" aria-label="选择要复盘的对局">' +
+              reviewList.map(function (m, i) {
+                return '<option value="' + i + '">' + fmtDateTime(m.creation) + ' · ' + (m.win ? '胜' : '负') + ' · ' + fmtDur(m.duration) + ' · ' + (m.lineup || []).length + ' 人</option>';
+              }).join('') +
+            '</select>' +
+            '<span class="chev"></span>' +
+          '</label>' +
+          '<button class="sec-toggle" type="button" data-fold="review" aria-expanded="' + !folded.review + '" aria-controls="reviewBody">' +
+            '<span class="sec-meta">' + meta + '</span><span class="chev"></span>' +
+          '</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="sec-body" id="reviewBody"></div>' +
+    '</section>';
+  }
+
+  function renderReview() {
+    var m = reviewList[reviewIdx];
+    var body = document.getElementById('reviewBody');
+    if (!m || !body) return;
+
+    var steal = buildSteal(m);
+    /* 统计与抢龙同排 */
+    var grid = '<div class="grid-2' + (steal ? '' : ' is-single') + '">' + buildStats(m) + steal + '</div>';
+    body.innerHTML = buildChart(m) + grid + buildLineups(m) + buildHeat(m) + buildEvents(m);
+    bindChart();
+
+    var badge = document.getElementById('reviewBadge');
+    if (badge) {
+      badge.className = 'badge ' + (m.win ? 'win' : 'lose');
+      badge.textContent = m.win ? '胜' : '负';
+    }
+    var sub = document.getElementById('reviewSub');
+    if (sub) {
+      var ser = goldSeries(m);
+      var last = ser.length ? ser[ser.length - 1].d : 0;
+      var kc = killCounts(m);
+      sub.textContent = fmtDateTime(m.creation) + ' · ' + fmtDur(m.duration) + ' · 经济差 ' + kfmt(last) + ' · 击杀 ' + kc.ours + ' : ' + kc.theirs;
+    }
+    var prev = document.querySelector('[data-act="prev"]');
+    var next = document.querySelector('[data-act="next"]');
+    if (prev) prev.disabled = reviewIdx <= 0;
+    if (next) next.disabled = reviewIdx >= reviewList.length - 1;
+    var sel = document.getElementById('matchSelect');
+    if (sel) sel.value = String(reviewIdx);
+  }
+
+  /* ---------- 锐评 ---------- */
+  function critSectionHTML(data) {
+    var reviews = data.reviews || {};
+    var names = Object.keys(reviews);
+    if (!names.length) return '';
+
+    var minGames = data.reviewMinGames || 7;
+    var model = reviews[names[0]] && reviews[names[0]].model ? reviews[names[0]].model : 'AI';
+    var updated = 0;
+    names.forEach(function (n) {
+      var t = reviews[n] && reviews[n].updatedAt ? new Date(reviews[n].updatedAt).getTime() : 0;
+      if (t > updated) updated = t;
+    });
+
+    function bulletList(arr) {
+      if (!arr || !arr.length) return '';
+      return '<ul>' + arr.map(function (x) { return '<li>' + escapeHtml(x) + '</li>'; }).join('') + '</ul>';
+    }
+
+    var cards = (data.players || []).filter(function (p) { return reviews[p.name]; }).map(function (p) {
+      var r = reviews[p.name];
+      var nw = (r.weaknesses || []).length;
+      var ns = (r.strengths || []).length;
+      var na = (r.advice || []).length;
+      var meta = p.games + ' 场 · ' + pct(p.winRate) + ' 胜率 · 基于 ' + (r.basedGames || p.games) + ' 场 · ' +
+        (r.updatedAt ? fmtDateTime(new Date(r.updatedAt).getTime()) : '—') +
+        (r.pendingGames ? ' <span class="crit-pending">另有 ' + r.pendingGames + ' 场待分析</span>' : '');
+      return '<article class="crit">' +
+        '<div class="crit-head">' +
+          '<div>' +
+            '<p class="crit-name">' + escapeHtml(p.name) + '</p>' +
+            '<p class="crit-meta">' + meta + '</p>' +
+          '</div>' +
+          '<span class="badge gold">' + escapeHtml(model) + ' 锐评</span>' +
+        '</div>' +
+        '<p class="crit-summary">' + escapeHtml(r.summary) + '</p>' +
+        '<details class="crit-more">' +
+          '<summary>待改进 ' + nw + ' · 优点 ' + ns + ' · 建议 ' + na + '<span class="chev"></span></summary>' +
+          '<div class="crit-cols">' +
+            (nw ? '<div class="crit-block weakness"><h4>待改进</h4>' + bulletList(r.weaknesses) + '</div>' : '') +
+            (ns ? '<div class="crit-block strength"><h4>优点</h4>' + bulletList(r.strengths) + '</div>' : '') +
+            (na ? '<div class="crit-block advice"><h4>建议</h4>' + bulletList(r.advice) + '</div>' : '') +
+          '</div>' +
+          (r.evidence && r.evidence.length ? '<p class="crit-ev">数据依据：' + escapeHtml(r.evidence.join('；')) + '</p>' : '') +
+        '</details>' +
+      '</article>';
+    });
+
+    var head = cards.slice(0, 4).join('');
+    var extra = cards.slice(4);
+    var extraCards = extra.map(function (c) { return c.replace('<article class="crit">', '<article class="crit crit-extra">'); }).join('');
+    var extraNames = (data.players || []).filter(function (p) { return reviews[p.name]; }).slice(4)
+      .map(function (p) { return nameParts(p.name).main; }).join(' · ');
+
+    var more = extra.length
+      ? '<div class="more-row"><button class="btn btn-secondary" type="button" data-act="crit" data-more="' + extra.length + '" data-names="' + escapeHtml(extraNames) + '">' +
+          (critOpen ? '收起其余 ' + extra.length + ' 人' : '展开其余 ' + extra.length + ' 人（' + escapeHtml(extraNames) + '）') +
+        '</button></div>'
+      : '';
+
+    var skipped = (data.players || []).filter(function (p) { return !reviews[p.name] && (p.games || 0) < minGames; });
+    var skippedNote = skipped.length
+      ? '<p class="board-foot">以下玩家场次不足 ' + minGames + ' 场，暂不锐评：' +
+          skipped.map(function (p) { return escapeHtml(nameParts(p.name).main) + '（' + p.games + ' 场）'; }).join('、') +
+        '</p>'
+      : '';
+
+    return '<section class="sec' + (folded.critique ? ' is-folded' : '') + '" id="critique">' +
+      '<div class="sec-head">' +
+        '<div class="sec-title">' +
+          '<span class="idx">03</span><h2>锐评</h2>' +
+          '<span class="sec-sub">' + escapeHtml(model) + ' · ' + names.length + ' 人 · 场次不足 ' + minGames + ' 场不评</span>' +
+        '</div>' +
+        '<button class="sec-toggle" type="button" data-fold="critique" aria-expanded="' + !folded.critique + '" aria-controls="critiqueBody">' +
+          '<span class="sec-meta">' + names.length + ' 人 · ' + (updated ? fmtShort(updated) : '—') + ' 更新</span><span class="chev"></span>' +
+        '</button>' +
+      '</div>' +
+      '<div class="sec-body" id="critiqueBody">' +
+        '<div class="crit-grid' + (critOpen ? ' is-open' : '') + '">' + head + extraCards + '</div>' +
+        more + skippedNote +
+      '</div>' +
+    '</section>';
+  }
+
+  /* ---------- 对局明细 ---------- */
+  var WEEKDAY = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  function matchesBodyHTML(data) {
+    var all = data.matches || [];
+    var list = all.slice(0, matchesLimit);
+    var groups = [];
+    list.forEach(function (m) {
+      var d = new Date(m.creation);
+      var key = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+      var last = groups[groups.length - 1];
+      if (!last || last.key !== key) groups.push({ key: key, d: d, rows: [m] });
+      else last.rows.push(m);
+    });
+
+    var html = groups.map(function (g) {
+      var wins = g.rows.filter(function (m) { return m.win; }).length;
+      var rate = (wins / g.rows.length * 100).toFixed(1);
+      var rows = g.rows.map(function (m) {
+        var t = new Date(m.creation);
+        var lineup = (m.lineup || []).join('、');
+        return '<div class="mrow' + (m.win ? '' : ' lose') + '">' +
+          '<span class="band" aria-hidden="true"></span>' +
+          '<span class="mt">' + p2(t.getHours()) + ':' + p2(t.getMinutes()) + '</span>' +
+          '<span class="res"><span class="badge ' + (m.win ? 'win' : 'lose') + '">' + (m.win ? '胜' : '负') + '</span></span>' +
+          '<span class="lu-txt" title="' + escapeHtml(lineup) + '">' + (lineup ? escapeHtml(lineup) : '—') + '</span>' +
+          '<span class="dur">' + fmtDur(m.duration) + '</span>' +
+        '</div>';
+      }).join('');
+      return '<div class="mg-head">' + p2(g.d.getMonth() + 1) + '-' + p2(g.d.getDate()) + ' ' + WEEKDAY[g.d.getDay()] +
+        ' <b>' + g.rows.length + ' 场</b> <b>' + wins + ' 胜</b>' +
+        '<span class="sp">胜率 ' + rate + '%</span></div>' + rows;
+    }).join('');
+
+    var rest = all.length - list.length;
+    var more = rest > 0
+      ? '<button class="load-more" type="button" data-act="load-more">显示更多 ' + Math.min(20, rest) + ' 场（剩 ' + rest + ' 场）</button>'
+      : '';
+
+    return '<div class="panel matches">' + html + more + '</div>';
+  }
+
+  function matchSectionHTML(data) {
+    var all = data.matches || [];
+    if (!all.length) return '';
+    var s = data.summary || {};
+    return '<section class="sec' + (folded.matches ? ' is-folded' : '') + '" id="matches">' +
+      '<div class="sec-head">' +
+        '<div class="sec-title">' +
+          '<span class="idx">05</span><h2>对局明细</h2>' +
+          '<span class="sec-sub">按时间倒序 · 日期分组 · 默认显示最近 20 场</span>' +
+        '</div>' +
+        '<button class="sec-toggle" type="button" data-fold="matches" aria-expanded="' + !folded.matches + '" aria-controls="matchesBody">' +
+          '<span class="sec-meta">' + (s.games || all.length) + ' 场 · ' + (s.wins || 0) + ' 胜 ' + (s.losses || 0) + ' 负</span><span class="chev"></span>' +
+        '</button>' +
+      '</div>' +
+      '<div class="sec-body" id="matchesBody">' + matchesBodyHTML(data) + '</div>' +
+    '</section>';
+  }
+
   /* ---------- 无数据空态 ---------- */
   function emptyState() {
     return '<section class="hero anim-in"><div class="empty">' +
@@ -1789,7 +2465,8 @@ h2 {
       return;
     }
 
-    app.innerHTML = heroHTML(data) + kpiHTML(data) + playersSectionHTML(data);
+    app.innerHTML = heroHTML(data) + kpiHTML(data) + playersSectionHTML(data) +
+      critSectionHTML(data) + reviewSectionHTML(data) + matchSectionHTML(data);
     renderChips(data);
 
     var genEl = document.getElementById('navMeta');
@@ -1797,10 +2474,10 @@ h2 {
 
     if (note) note.innerHTML = noteHTML(data);
 
-    if (prevSel && document.getElementById('matchSelect')) {
-      /* 保持选择器索引（复盘模块接入后生效） */
-      var sel = document.getElementById('matchSelect');
-      sel.value = prevIdx;
+    if (reviewList.length) {
+      var idx = Math.min(Math.max(Number(prevIdx) || 0, 0), reviewList.length - 1);
+      reviewIdx = idx;
+      renderReview();
     }
     if (y) window.scrollTo({ top: y });
   }
@@ -1810,12 +2487,46 @@ h2 {
     var app = document.getElementById('app');
     app.addEventListener('click', function (e) {
       var btn = e.target.closest('.sec-toggle');
-      if (!btn) return;
-      var key = btn.dataset.fold;
-      folded[key] = !folded[key];
-      var sec = btn.closest('.sec');
-      sec.classList.toggle('is-folded', folded[key]);
-      btn.setAttribute('aria-expanded', String(!folded[key]));
+      if (btn) {
+        var key = btn.dataset.fold;
+        folded[key] = !folded[key];
+        var sec = btn.closest('.sec');
+        sec.classList.toggle('is-folded', folded[key]);
+        btn.setAttribute('aria-expanded', String(!folded[key]));
+        return;
+      }
+      var act = e.target.closest('[data-act]');
+      if (!act) return;
+      var kind = act.dataset.act;
+      if (kind === 'prev' || kind === 'next') {
+        var i = reviewIdx + (kind === 'next' ? 1 : -1);
+        if (i < 0 || i >= reviewList.length) return;
+        reviewIdx = i;
+        eventsAll = false;
+        renderReview();
+      } else if (kind === 'events') {
+        eventsAll = !eventsAll;
+        renderReview();
+      } else if (kind === 'crit') {
+        critOpen = !critOpen;
+        var grid = document.querySelector('.crit-grid');
+        if (grid) grid.classList.toggle('is-open', critOpen);
+        var more = act.getAttribute('data-more');
+        var nm = act.getAttribute('data-names') || '';
+        act.textContent = critOpen ? '收起其余 ' + more + ' 人' : '展开其余 ' + more + ' 人（' + nm + '）';
+      } else if (kind === 'load-more') {
+        var total = (window.LOL_DATA.matches || []).length;
+        matchesLimit = Math.min(matchesLimit + 20, total);
+        var mb = document.getElementById('matchesBody');
+        if (mb) mb.innerHTML = matchesBodyHTML(window.LOL_DATA);
+      }
+    });
+    app.addEventListener('change', function (e) {
+      if (e.target && e.target.id === 'matchSelect') {
+        reviewIdx = Number(e.target.value) || 0;
+        eventsAll = false;
+        renderReview();
+      }
     });
   }
 
@@ -1974,7 +2685,10 @@ h2 {
         if (!delta || !delta.base) return;
         var merged = mergeDelta(window.LOL_DATA, delta);
         if (!merged) {
-          showBanner('增量与页面快照版本不一致，当前只显示部署快照（' + fmtDateTime(new Date(window.LOL_DATA.generatedAt).getTime()) + ' 生成）');
+          var baseAt = window.LOL_DATA && window.LOL_DATA.generatedAt
+            ? fmtDateTime(new Date(window.LOL_DATA.generatedAt).getTime())
+            : '—';
+          showBanner('增量与页面快照版本不一致，当前只显示部署快照（' + baseAt + ' 生成）');
           return;
         }
         var added = merged.deltaGames || 0;
@@ -1993,6 +2707,15 @@ h2 {
 
   bindApp();
   bindChrome();
+
+  var rzTimer = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(function () {
+      if (document.getElementById('reviewBody')) renderReview();
+    }, 200);
+  });
+
   boot();
   loadDelta();
 })();
