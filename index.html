@@ -1861,7 +1861,7 @@ h2 {
   }
   function chartCfg() {
     /* 按容器宽度自适应 viewBox：1 单位≈1 CSS px，保证刻度实际字号不小于 11px；
-       1440（≥960）仍用 960×372，390（<390 容器）仍用 390×300，两端效果不变 */
+       1440（≥960）仍用 960×372，中档与小屏按容器宽度取 W，高度分别保留 372 / 300 比例 */
     var vw = window.innerWidth;
     var host = document.getElementById('reviewBody');
     var hostW = host ? host.clientWidth : 0;
@@ -1871,8 +1871,8 @@ h2 {
     }
     if (!hostW) hostW = Math.min(1200, vw) - (vw <= 1023 ? 40 : 64);
     var chartPad = vw <= 767 ? 14 : 26;
-    var avail = Math.max(240, hostW - chartPad);
-    var W = Math.max(390, Math.min(960, Math.round(avail)));
+    var avail = Math.max(200, hostW - chartPad);
+    var W = Math.max(240, Math.min(960, Math.round(avail)));
     if (W >= 620) {
       return { W: W, H: 372, L: 58, R: 22, T: 22, B: 232, lanes: [258, 282, 306], labelY: 344, laneX: 8 };
     }
